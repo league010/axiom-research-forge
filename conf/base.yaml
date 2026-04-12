@@ -1,0 +1,10 @@
+app_env: base
+offline_safe: true
+budget_mode: strict
+max_llm_calls: 0
+crypto:
+  api_host: 0.0.0.0
+  api_port: 18081
+  workspace_data_dir: ./data
+  metadata_backend: file
+  live_trading_enabled: false

@@ -1,0 +1,73 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rdagent
+      POSTGRES_PASSWORD: rdagent
+      POSTGRES_DB: rdagent_crypto
+    ports:
+      - "5432:5432"
+    volumes:
+      - crypto_postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - crypto_redis_data:/data
+
+  crypto-api:
+    image: python:3.11-slim
+    restart: unless-stopped
+    working_dir: /workspace
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      SETUPTOOLS_SCM_PRETEND_VERSION_FOR_RDAGENT: "0.0.0"
+      CRYPTO_METADATA_BACKEND: postgres
+      CRYPTO_POSTGRES_URL: postgresql+psycopg://rdagent:rdagent@postgres:5432/rdagent_crypto
+      CRYPTO_REDIS_URL: redis://redis:6379/0
+    command: >
+      sh -lc "pip install -e . &&
+      rdagent crypto_server"
+    volumes:
+      - .:/workspace
+      - ./git_ignore_folder/crypto_platform:/workspace/git_ignore_folder/crypto_platform
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "18081:18081"
+
+  crypto-worker:
+    image: python:3.11-slim
+    restart: unless-stopped
+    working_dir: /workspace
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      SETUPTOOLS_SCM_PRETEND_VERSION_FOR_RDAGENT: "0.0.0"
+      CRYPTO_METADATA_BACKEND: postgres
+      CRYPTO_POSTGRES_URL: postgresql+psycopg://rdagent:rdagent@postgres:5432/rdagent_crypto
+      CRYPTO_REDIS_URL: redis://redis:6379/0
+    command: >
+      sh -lc "pip install -e . &&
+      rdagent crypto_worker"
+    volumes:
+      - .:/workspace
+      - ./git_ignore_folder/crypto_platform:/workspace/git_ignore_folder/crypto_platform
+    depends_on:
+      - postgres
+      - redis
+
+volumes:
+  crypto_postgres_data:
+  crypto_redis_data:

@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rdagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rdagent}
+      POSTGRES_DB: ${POSTGRES_DB:-rdagent_crypto}
+    volumes:
+      - crypto_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - crypto_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CRYPTO_API_HOST: 0.0.0.0
+      CRYPTO_METADATA_BACKEND: postgres
+      CRYPTO_METADATA_DUAL_WRITE: "true"
+      CRYPTO_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-rdagent}:${POSTGRES_PASSWORD:-rdagent}@postgres:5432/${POSTGRES_DB:-rdagent_crypto}
+      CRYPTO_REDIS_URL: redis://redis:6379/0
+      CRYPTO_WORKSPACE_DATA_DIR: /app/data
+    command: >
+      sh -lc "python -m rdagent.crypto.service.repositories.migrate &&
+      rdagent crypto_server"
+    volumes:
+      - crypto_data:/app/data
+      - crypto_runtime:/app/git_ignore_folder/crypto_platform
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${CRYPTO_API_PORT:-18081}:18081"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CRYPTO_METADATA_BACKEND: postgres
+      CRYPTO_METADATA_DUAL_WRITE: "true"
+      CRYPTO_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-rdagent}:${POSTGRES_PASSWORD:-rdagent}@postgres:5432/${POSTGRES_DB:-rdagent_crypto}
+      CRYPTO_REDIS_URL: redis://redis:6379/0
+      CRYPTO_WORKSPACE_DATA_DIR: /app/data
+    command: ["rdagent", "crypto_worker"]
+    volumes:
+      - crypto_data:/app/data
+      - crypto_runtime:/app/git_ignore_folder/crypto_platform
+    depends_on:
+      backend:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "${WEB_PORT:-5173}:80"
+
+volumes:
+  crypto_postgres_data:
+  crypto_redis_data:
+  crypto_data:
+  crypto_runtime:

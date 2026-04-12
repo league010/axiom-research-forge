@@ -1,0 +1,69 @@
+hypothesis_and_feedback: |-
+  =========================================================
+  {% for experiment, feedback in trace.hist %}
+  # Trial {{ loop.index }}
+  Hypothesis: {{ experiment.hypothesis.hypothesis if experiment.hypothesis else "N/A" }}
+  Tasks:
+  {% for task in experiment.sub_tasks %}
+  - {{ task.factor_name }} | family={{ task.family }} | mode={{ task.portfolio_mode }} | frequency={{ task.frequency }}
+    formulation={{ task.factor_formulation }}
+  {% endfor %}
+  Metrics:
+  {{ experiment.metric_summary }}
+  Feedback:
+  - observations: {{ feedback.observations }}
+  - evaluation: {{ feedback.hypothesis_evaluation }}
+  - decision: {{ feedback.decision }}
+  =========================================================
+  {% endfor %}
+
+last_hypothesis_and_feedback: |-
+  Hypothesis: {{ experiment.hypothesis.hypothesis if experiment.hypothesis else "N/A" }}
+  Tasks:
+  {% for task in experiment.sub_tasks %}
+  - {{ task.factor_name }} | family={{ task.family }} | mode={{ task.portfolio_mode }} | frequency={{ task.frequency }}
+  {% endfor %}
+  Metrics:
+  {{ experiment.metric_summary }}
+  Feedback:
+  - observations: {{ feedback.observations }}
+  - evaluation: {{ feedback.hypothesis_evaluation }}
+  - decision: {{ feedback.decision }}
+  - next hypothesis: {{ feedback.new_hypothesis }}
+  - reason: {{ feedback.reason }}
+
+factor_hypothesis_output_format: |-
+  The output should follow JSON format:
+  {
+    "hypothesis": "One precise and testable crypto alpha idea. Mention signal family, core mechanism, target horizon, and why it should work on Binance USDT-M perpetuals.",
+    "reason": "Two or three concise sentences explaining the statistical intuition, market mechanism, and expected improvement."
+  }
+
+factor_hypothesis_specification: |-
+  1. Focus on Binance USDT-M perpetual futures with default 15m research frequency.
+  2. Cover one of three signal families per round: cross_sectional, time_series, or microstructure.
+  3. Make the hypothesis explicit about portfolio_mode: market_neutral or long_only.
+  4. Prefer simple, testable, orthogonal ideas first. Only move to complex ensembles after observing multiple rounds of evidence.
+  5. Always account for fees, slippage, funding, and liquidity constraints.
+  6. Microstructure ideas must explicitly state the need for trades/order-book data.
+  7. Avoid vague macro narratives. Write statistically testable hypotheses.
+
+factor_experiment_output_format: |-
+  The output should follow JSON format:
+  {
+    "signal_name_1": {
+      "description": "Start with the signal family in square brackets, e.g. [Cross-Sectional Momentum].",
+      "formulation": "Compact LaTeX or pseudo-formula",
+      "variables": {
+        "variable_name": "description"
+      },
+      "signal_spec": {
+        "family": "cross_sectional | time_series | microstructure",
+        "frequency": "15m",
+        "required_inputs": ["bars", "funding", "open_interest"],
+        "output_type": "score | forecast | event_signal",
+        "portfolio_mode": "market_neutral | long_only"
+      }
+    }
+  }
+

@@ -1,0 +1,16 @@
+.git
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.venv
+__pycache__
+*.pyc
+web/node_modules
+web/dist
+data
+git_ignore_folder
+log
+pickle_cache
+*.log
+.env
+.env.bak.*
