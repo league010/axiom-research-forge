@@ -1,0 +1,12 @@
+app_env: prod-lite
+offline_safe: true
+budget_mode: strict
+max_llm_calls: 0
+crypto:
+  metadata_backend: postgres
+  postgres_url: postgresql+psycopg://rdagent:rdagent@postgres:5432/rdagent_crypto
+  redis_url: redis://redis:6379/0
+  live_trading_enabled: false
+  require_approval: true
+  require_risk_gate: true
+  require_kill_switch_inactive: true
