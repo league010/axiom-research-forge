@@ -17,8 +17,8 @@
       <article v-for="item in proposals.slice(0, limit)" :key="item.proposal_id" class="proposal-card">
         <div class="top-line">
           <div>
-            <strong>{{ item.title || item.symbolic_text || item.proposal_id }}</strong>
-            <p>{{ item.idea_text || item.symbolic_text }}</p>
+            <strong class="two-line-clamp">{{ item.title || item.symbolic_text || item.proposal_id }}</strong>
+            <p class="two-line-clamp">{{ item.idea_text || item.symbolic_text }}</p>
           </div>
           <span :class="['status', tone(item.review_state)]">{{ item.review_state || 'draft' }}</span>
         </div>
@@ -54,10 +54,7 @@ const tone = (state) => {
 </script>
 
 <style scoped>
-.proposal-board {
-  display: grid;
-  gap: 0.85rem;
-}
+.proposal-board { display: grid; gap: 0.55rem; }
 
 .board-head,
 .top-line,
@@ -108,17 +105,13 @@ h3 {
   color: var(--clinical-text-muted);
 }
 
-.board-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem;
-}
+.board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.48rem; }
 
 .proposal-card,
 .empty-state {
   display: grid;
-  gap: 0.55rem;
-  padding: 0.9rem;
+  gap: 0.42rem;
+  padding: 0.62rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -131,7 +124,8 @@ h3 {
 .empty-state span {
   margin: 0.25rem 0 0;
   color: var(--clinical-text-muted);
-  line-height: 1.5;
+  line-height: 1.35;
+  font-size: 0.8rem;
 }
 
 .meta-strip span {

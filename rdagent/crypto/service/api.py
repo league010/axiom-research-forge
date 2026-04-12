@@ -427,9 +427,38 @@ def create_fastapi_app():
         except KeyError as exc:
             return not_found_response(str(exc).strip("'"))
 
+    @app.post("/api/crypto/factor-verifications/import")
+    def import_factor_verification(payload: dict | None = None):
+        try:
+            return SERVICE.import_factor_verification(payload or {})
+        except ValueError as exc:
+            return bad_request_response(exc)
+
+    @app.get("/api/crypto/factor-verifications")
+    def list_factor_verifications():
+        return SERVICE.list_factor_verifications()
+
+    @app.get("/api/crypto/factor-verifications/{verification_id}")
+    def get_factor_verification(verification_id: str):
+        try:
+            return SERVICE.get_factor_verification(verification_id)
+        except KeyError as exc:
+            return not_found_response(str(exc).strip("'"))
+
+    @app.get("/api/crypto/analysis/factor-verification/{verification_id}")
+    def analysis_factor_verification(verification_id: str):
+        try:
+            return SERVICE.analysis_factor_verification(verification_id)
+        except KeyError as exc:
+            return not_found_response(str(exc).strip("'"))
+
     @app.post("/api/crypto/comparisons")
     def create_comparison(payload: dict):
         return SERVICE.create_comparison(payload)
+
+    @app.get("/api/crypto/comparisons")
+    def list_comparisons(comparison_type: str | None = None):
+        return SERVICE.list_comparisons(comparison_type=comparison_type)
 
     @app.get("/api/crypto/comparisons/{comparison_id}")
     def get_comparison(comparison_id: str):
@@ -1011,9 +1040,38 @@ def create_flask_blueprint() -> Blueprint:
         except KeyError:
             return jsonify(_error_payload("Analysis object not found", error_code="NOT_FOUND", retryable=False)), 404
 
+    @bp.post("/api/crypto/factor-verifications/import")
+    def import_factor_verification():
+        try:
+            return jsonify(SERVICE.import_factor_verification(request.get_json(force=True)))
+        except ValueError as exc:
+            return json_error(exc)
+
+    @bp.get("/api/crypto/factor-verifications")
+    def list_factor_verifications():
+        return jsonify(SERVICE.list_factor_verifications())
+
+    @bp.get("/api/crypto/factor-verifications/<verification_id>")
+    def get_factor_verification(verification_id: str):
+        try:
+            return jsonify(SERVICE.get_factor_verification(verification_id))
+        except KeyError:
+            return jsonify(_error_payload("Factor verification not found", error_code="NOT_FOUND", retryable=False)), 404
+
+    @bp.get("/api/crypto/analysis/factor-verification/<verification_id>")
+    def analysis_factor_verification(verification_id: str):
+        try:
+            return jsonify(SERVICE.analysis_factor_verification(verification_id))
+        except KeyError:
+            return jsonify(_error_payload("Factor verification not found", error_code="NOT_FOUND", retryable=False)), 404
+
     @bp.post("/api/crypto/comparisons")
     def create_comparison():
         return jsonify(SERVICE.create_comparison(request.get_json(force=True)))
+
+    @bp.get("/api/crypto/comparisons")
+    def list_comparisons():
+        return jsonify(SERVICE.list_comparisons(comparison_type=request.args.get("comparison_type")))
 
     @bp.get("/api/crypto/comparisons/<comparison_id>")
     def get_comparison(comparison_id: str):

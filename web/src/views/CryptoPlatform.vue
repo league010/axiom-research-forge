@@ -52,26 +52,23 @@
       </header>
 
       <div class="shell-content clinical-scroll">
-        <section class="shell-summary">
-          <article class="shell-summary-card">
-            <p class="eyebrow">Research Workstation</p>
+        <section class="terminal-workspace-bar">
+          <div class="workspace-identity">
+            <p class="eyebrow">Workspace</p>
             <h1>{{ activeTabMeta?.label || 'Crypto Research OS' }}</h1>
-            <p class="hero-desc">
-              Cold, dense, and instrumented. This interface prioritizes research flow,
-              diagnostics, and traceability over generic dashboard chrome.
-            </p>
-            <div class="clinical-strip">
-              <button :disabled="loading.refresh" @click="refreshAll">{{ loading.refresh ? 'Refreshing...' : 'Refresh / Refresh' }}</button>
-              <button class="ghost" :disabled="loading.probe" @click="probeAvailability">{{ loading.probe ? 'Probing...' : 'Probe / Probe' }}</button>
-              <button class="ghost" :disabled="loading.dataset" @click="createDataset">{{ loading.dataset ? 'Creating...' : 'Dataset / Create' }}</button>
-            </div>
-          </article>
-          <div class="clinical-stat-grid">
-            <article v-for="item in statusCards.slice(0, 4)" :key="item.label" class="clinical-stat">
-              <span class="clinical-stat-label">{{ item.label }}</span>
-              <strong class="clinical-stat-value">{{ item.value }}</strong>
-              <span class="clinical-micro">{{ item.hint || 'active' }}</span>
+            <p>{{ workspaceIntro }}</p>
+          </div>
+          <div class="terminal-metric-strip">
+            <article v-for="item in statusCards.slice(0, 4)" :key="item.label" class="terminal-metric">
+              <span>{{ item.label }}</span>
+              <strong>{{ item.value }}</strong>
+              <small>{{ item.hint || 'active' }}</small>
             </article>
+          </div>
+          <div class="terminal-action-strip">
+            <button :disabled="loading.refresh" @click="refreshAll">{{ loading.refresh ? 'Refreshing...' : 'Refresh' }}</button>
+            <button class="ghost" :disabled="loading.probe" @click="probeAvailability">{{ loading.probe ? 'Probing...' : 'Probe' }}</button>
+            <button class="ghost" :disabled="loading.dataset" @click="createDataset">{{ loading.dataset ? 'Creating...' : 'Dataset' }}</button>
           </div>
         </section>
 
@@ -194,10 +191,10 @@
       @resume-task="resumeTask"
     />
 
-    <AnalysisWorkspace
-      v-if="activeTab === 'analysis'"
-      :backtests="backtests"
-      :model-runs="modelRuns"
+      <AnalysisWorkspace
+        v-if="activeTab === 'analysis'"
+        :backtests="backtests"
+        :model-runs="modelRuns"
       :model-artifacts="modelSidecar.artifacts"
       :model-reports="modelSidecar.reports"
       :strategies="strategies"
@@ -208,12 +205,13 @@
       :paper-jobs="paperJobs"
       :comparisons="comparisons"
       :memos="memos"
-      :analysis-artifacts="analysisArtifacts"
-      :analysis-reports="analysisReports"
-      :research-runs="researchRuns"
-      :statistical-payload="statisticalPayload"
-      @create-comparison="createComparison"
-      @create-memo="createMemo"
+        :analysis-artifacts="analysisArtifacts"
+        :analysis-reports="analysisReports"
+        :research-runs="researchRuns"
+        :factor-verifications="factorVerifications"
+        :statistical-payload="statisticalPayload"
+        @create-comparison="createComparison"
+        @create-memo="createMemo"
       @create-review="createReview"
       @shortlist="createShortlist"
       @create-session="createResearchSession"
@@ -289,7 +287,7 @@ const dateAgo = (days) => new Date(Date.now() - days * day).toISOString().slice(
 const initialTab = localStorage.getItem('cryptoPlatformActiveTab') || 'overview';
 const activeTab = ref(tabs.some((tab) => tab.key === initialTab) ? initialTab : 'overview');
 const commandQuery = ref('');
-const snapshotLineage = ref({ nodes: [], edges: [] }); const statisticalPayload = ref({ status: 'insufficient_data' }); const markets = ref([]); const marketSearch = ref(''); const availability = ref([]); const coverage = ref({}); const health = ref({}); const datasets = ref([]); const dataQuality = ref([]); const dataArtifacts = ref([]); const backfillPlan = ref({}); const researchRuns = ref([]); const modelRuns = ref([]); const paperJobs = ref([]); const ideaJobs = ref([]); const ideaCandidates = ref([]); const strategies = ref([]); const backtests = ref([]); const executionPlans = ref([]); const approvals = ref([]); const orders = ref([]); const positions = ref([]); const tasks = ref([]); const workers = ref([]); const riskEvents = ref([]); const memos = ref([]); const comparisons = ref([]); const warnings = ref([]);
+const snapshotLineage = ref({ nodes: [], edges: [] }); const statisticalPayload = ref({ status: 'insufficient_data' }); const markets = ref([]); const marketSearch = ref(''); const availability = ref([]); const coverage = ref({}); const health = ref({}); const datasets = ref([]); const dataQuality = ref([]); const dataArtifacts = ref([]); const backfillPlan = ref({}); const researchRuns = ref([]); const modelRuns = ref([]); const paperJobs = ref([]); const ideaJobs = ref([]); const ideaCandidates = ref([]); const strategies = ref([]); const backtests = ref([]); const executionPlans = ref([]); const approvals = ref([]); const orders = ref([]); const positions = ref([]); const tasks = ref([]); const workers = ref([]); const riskEvents = ref([]); const memos = ref([]); const comparisons = ref([]); const factorVerifications = ref([]); const warnings = ref([]);
 const researchSidecar = reactive({ events: [], artifacts: [], reports: [] });
 const modelSidecar = reactive({ events: [], artifacts: [], reports: [] });
 const paperSidecar = reactive({ events: [], artifacts: [], reports: [] });
@@ -432,7 +430,12 @@ const cancelOrder = async (orderId) => { await runAction('live', () => apiPost(`
 const retryTask = async (taskId) => { await runAction('refresh', () => apiPost(`/api/crypto/tasks/${taskId}/retry`, {}), 'Task retry queued / 重试已入队'); await refreshAll(); };
 const resumeTask = async (taskId) => { await runAction('refresh', () => apiPost(`/api/crypto/tasks/${taskId}/resume`, {}), 'Task resume queued / 恢复已入队'); await refreshAll(); };
 const setKillSwitch = async (status) => { await runAction('live', () => apiPost('/api/crypto/live/kill-switch', { status, reason: `UI ${status}` }), `Kill switch ${status}`); await refreshAll(); };
-const createComparison = async (payload) => { const result = await runAction('refresh', () => apiPost('/api/crypto/comparisons', payload), 'Comparison created / 对比已创建'); comparisons.value = [result, ...comparisons.value]; };
+const createComparison = async (payload) => {
+  await runAction('refresh', async () => {
+    await apiPost('/api/crypto/comparisons', payload);
+    comparisons.value = await fetchSection('/api/crypto/comparisons', ['comparisons']);
+  }, 'Comparison created / 对比已创建');
+};
 const createMemo = async (payload) => { const result = await runAction('refresh', () => apiPost('/api/crypto/memos', payload), 'Memo saved / 备忘已保存'); memos.value = [result, ...memos.value]; };
 const createReview = async (payload) => { await runAction('refresh', () => apiPost('/api/crypto/reviews', payload), 'Review saved / 评审已保存'); };
 const createShortlist = async (payload) => { await runAction('refresh', () => apiPost('/api/crypto/shortlists', payload), 'Shortlisted / 已加入候选'); };
@@ -473,9 +476,11 @@ const refreshAll = async () => {
       positions: () => fetchSection('/api/crypto/positions', ['positions']),
       tasks: () => fetchSection('/api/crypto/tasks', ['tasks']),
       workers: () => fetchSection('/api/crypto/workers', ['workers']),
-      riskEvents: () => fetchSection('/api/crypto/risk/events', ['risk_events']),
-      memos: () => fetchSection('/api/crypto/memos', ['memos']),
-      health: async () => {
+        riskEvents: () => fetchSection('/api/crypto/risk/events', ['risk_events']),
+        memos: () => fetchSection('/api/crypto/memos', ['memos']),
+        comparisons: () => fetchSection('/api/crypto/comparisons', ['comparisons']),
+        factorVerifications: () => fetchSection('/api/crypto/factor-verifications', ['factor_verifications']),
+        health: async () => {
         const response = await apiGet('/api/crypto/health');
         if (!requestOk(response)) throw new Error(normalizeError(response));
         return normalizeObject(response);
@@ -515,9 +520,11 @@ const refreshAll = async () => {
     positions.value = map.positions.ok ? map.positions.value : [];
     tasks.value = map.tasks.ok ? map.tasks.value : [];
     workers.value = map.workers.ok ? map.workers.value : [];
-    riskEvents.value = map.riskEvents.ok ? map.riskEvents.value : [];
-    memos.value = map.memos.ok ? map.memos.value : [];
-    health.value = map.health.ok ? map.health.value : {};
+      riskEvents.value = map.riskEvents.ok ? map.riskEvents.value : [];
+      memos.value = map.memos.ok ? map.memos.value : [];
+      comparisons.value = map.comparisons.ok ? map.comparisons.value : [];
+      factorVerifications.value = map.factorVerifications.ok ? map.factorVerifications.value : [];
+      health.value = map.health.ok ? map.health.value : {};
     warnings.value = results.filter(([, outcome]) => !outcome.ok).map(([key, outcome]) => `${key}: ${normalizeError(outcome.error)}`);
 
     await Promise.all([

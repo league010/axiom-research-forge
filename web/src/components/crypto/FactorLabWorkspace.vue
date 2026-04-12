@@ -52,7 +52,7 @@
             </div>
             <div v-else class="metrics-list">
               <article v-for="item in backtests.slice(0, 6)" :key="item.backtest_id" class="metric-card">
-                <strong>{{ item.strategy_id || item.backtest_id }}</strong>
+                <strong class="truncate-id" :title="item.strategy_id || item.backtest_id">{{ item.strategy_id || item.backtest_id }}</strong>
                 <small>Sharpe {{ formatMetric(item.metrics?.sharpe) }} | RankIC {{ formatMetric(item.metrics?.rank_ic) }}</small>
                 <span>Turnover {{ formatMetric(item.metrics?.turnover) }} | AnnRet {{ formatMetric(item.metrics?.annualized_return_net) }}</span>
               </article>
@@ -184,21 +184,15 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.factor-lab,
-.main-lane,
-.side-stack,
-.metrics-list {
-  display: grid;
-  gap: 1rem;
-}
+.factor-lab,.main-lane,.side-stack,.metrics-list { display: grid; gap: 0.55rem; }
 
 .control-strip,
 .metrics-panel {
   background: var(--clinical-surface-low);
   border-radius: var(--clinical-radius);
-  padding: 1rem;
+  padding: 0.68rem;
   display: grid;
-  gap: 0.9rem;
+  gap: 0.55rem;
 }
 
 .strip-head,
@@ -246,11 +240,7 @@ h3 {
   color: var(--clinical-text-muted);
 }
 
-.control-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.75rem;
-}
+.control-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.45rem; }
 
 .control-grid label {
   display: grid;
@@ -292,20 +282,20 @@ h3 {
 .editor-board {
   display: grid;
   grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
-  gap: 1rem;
+  gap: 0.55rem;
 }
 
 .lab-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 0.72fr);
-  gap: 1rem;
+  gap: 0.55rem;
 }
 
 .metric-card,
 .empty-state {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.85rem;
+  gap: 0.24rem;
+  padding: 0.58rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -314,6 +304,8 @@ h3 {
 .metric-card span,
 .empty-state span {
   color: var(--clinical-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.25;
 }
 
 button {

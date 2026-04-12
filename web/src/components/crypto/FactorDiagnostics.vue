@@ -3,67 +3,68 @@
     <header class="card-head">
       <div>
         <p class="eyebrow">Factor Diagnostics</p>
-        <h3>Factor diagnostics / 因子分析</h3>
-      </div>
-      <div class="summary">
-        <span class="pill">{{ visibleBacktests.length }} backtests</span>
-        <span class="pill">Best IC {{ formatMetric(bestRankIc) }}</span>
-        <span class="pill">Best Sharpe {{ formatMetric(bestSharpe) }}</span>
+        <h3>IC / RankIC / Turnover / Stability</h3>
       </div>
     </header>
 
-    <div v-if="!visibleBacktests.length" class="empty-state">
-      <strong>No backtest artifacts</strong>
+    <div v-if="!cards.length && !rows.length" class="empty-state">
+      <strong>No factor diagnostics</strong>
       <p>{{ emptyLabel }}</p>
     </div>
 
     <div v-else class="content-grid">
       <div class="metrics-grid">
-        <div class="metric">
-          <span>Records</span>
-          <strong>{{ visibleBacktests.length }}</strong>
-        </div>
-        <div class="metric">
-          <span>Avg RankIC</span>
-          <strong>{{ formatMetric(avgRankIc) }}</strong>
-        </div>
-        <div class="metric">
-          <span>Median Turnover</span>
-          <strong>{{ formatMetric(medianTurnover) }}</strong>
-        </div>
-        <div class="metric">
-          <span>Latest Artifact</span>
-          <strong>{{ latestArtifactLabel }}</strong>
-        </div>
+        <article v-for="card in cards" :key="card.key" class="metric">
+          <span>{{ card.label }}</span>
+          <strong>{{ fmt(card.value) }}</strong>
+          <small>{{ card.why || card.detail || '' }}</small>
+        </article>
       </div>
 
       <div class="list">
-        <article v-for="item in visibleBacktests" :key="itemKey(item)" class="row-card">
+        <article v-for="item in rows.slice(0, limit)" :key="item.backtest_id || item.factor || item.strategy_id" class="row-card">
           <div class="row-head">
             <div>
-              <strong>{{ item.strategy_id || item.backtest_id }}</strong>
-              <p>{{ item.dataset_id || item.frequency || '-' }}</p>
+              <strong class="truncate-id" :title="item.factor || item.strategy_id || item.backtest_id">{{ item.factor || item.strategy_id || item.backtest_id }}</strong>
+              <p class="truncate-id" :title="item.backtest_id || item.dataset_id || '-'">{{ item.backtest_id || item.dataset_id || '-' }}</p>
             </div>
-            <span class="status" :class="tone(item)">
-              {{ item.metrics?.rank_ic !== undefined ? 'diagnosed' : item.status || 'unknown' }}
-            </span>
+            <span class="status" :class="tone(item.rank_ic ?? item.mean_rank_ic)">{{ toneLabel(item.rank_ic ?? item.mean_rank_ic) }}</span>
           </div>
-
           <div class="row-metrics">
-            <span>Sharpe {{ formatMetric(item.metrics?.sharpe) }}</span>
-            <span>AnnRet {{ formatMetric(item.metrics?.annualized_return_net) }}</span>
-            <span>RankIC {{ formatMetric(item.metrics?.rank_ic) }}</span>
-            <span>Turnover {{ formatMetric(item.metrics?.turnover) }}</span>
+            <span>RankIC {{ fmt(item.rank_ic ?? item.mean_rank_ic) }}</span>
+            <span>Sharpe {{ fmt(item.sharpe) }}</span>
+            <span>Turnover {{ fmt(item.turnover ?? item.turnover_mean) }}</span>
+            <span>AnnRet {{ fmt(item.annualized_return_net) }}</span>
           </div>
-
-          <div class="bar">
-            <i :style="{ width: metricWidth(item.metrics?.rank_ic) }" />
-          </div>
-
-          <p v-if="item.artifact_path || item.metadata?.artifact_path" class="path">
-            Artifact {{ item.artifact_path || item.metadata?.artifact_path }}
-          </p>
         </article>
+      </div>
+
+      <div class="bench-grid">
+        <section class="bench-panel">
+          <h4>Window Stability</h4>
+          <article v-for="row in windowRows.slice(0, 5)" :key="`${row.window}-${row.start}`" class="bench-row">
+            <strong>{{ row.window || row.start || 'window' }}</strong>
+            <small>rank_ic {{ fmt(row.rank_ic) }} · sharpe {{ fmt(row.sharpe) }} · ann_ret {{ fmt(row.annualized_return_net) }}</small>
+          </article>
+          <div v-if="!windowRows.length" class="mini-empty">No window stability rows yet.</div>
+        </section>
+
+        <section class="bench-panel">
+          <h4>Regime Conditioning</h4>
+          <article v-for="row in regimeRows.slice(0, 5)" :key="row.regime" class="bench-row">
+            <strong>{{ row.regime }}</strong>
+            <small>count {{ row.count || '-' }} · volatility {{ fmt(row.volatility_mean) }} · funding {{ fmt(row.funding_mean) }}</small>
+          </article>
+          <div v-if="!regimeRows.length" class="mini-empty">No regime-conditioned rows yet.</div>
+        </section>
+
+        <section class="bench-panel">
+          <h4>Why It Matters</h4>
+          <article v-for="chart in chartRows.slice(0, 4)" :key="chart.key" class="bench-row">
+            <strong>{{ chart.title }}</strong>
+            <small>{{ chart.why }}</small>
+          </article>
+        </section>
       </div>
     </div>
   </section>
@@ -73,85 +74,44 @@
 import { computed } from 'vue';
 
 const props = defineProps({
-  backtests: {
-    type: Array,
-    default: () => [],
-  },
-  limit: {
-    type: Number,
-    default: 6,
-  },
-  emptyLabel: {
-    type: String,
-    default: 'Backtests will appear here once the backend exposes them.',
-  },
+  backtests: { type: Array, default: () => [] },
+  limit: { type: Number, default: 6 },
+  payload: { type: Object, default: () => ({}) },
+  emptyLabel: { type: String, default: 'Backtests will appear here once the backend exposes them.' },
 });
 
-const visibleBacktests = computed(() =>
-  [...props.backtests]
-    .sort((left, right) => {
-      const leftScore = Number(left?.metrics?.rank_ic ?? -Infinity);
-      const rightScore = Number(right?.metrics?.rank_ic ?? -Infinity);
-      return rightScore - leftScore;
-    })
-    .slice(0, props.limit),
-);
-
-const itemKey = (item) => item?.backtest_id || `${item?.strategy_id || 'backtest'}-${item?.created_at || item?.dataset_id || JSON.stringify(item)}`;
-
-const formatMetric = (value) => {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toFixed(4) : '-';
-};
-
-const metricWidth = (value) => {
-  const numeric = Number(value);
-  const safe = Number.isFinite(numeric) ? Math.abs(numeric) * 2000 : 4;
-  return `${Math.min(100, Math.max(4, safe))}%`;
-};
-
-const tone = (item) => {
-  const sharpe = Number(item?.metrics?.sharpe ?? 0);
-  if (sharpe >= 1.5) return 'success';
-  if (sharpe >= 0.8) return 'warn';
-  if (sharpe < 0) return 'danger';
-  return 'neutral';
-};
-
-const bestRankIc = computed(() =>
-  visibleBacktests.value.reduce((best, item) => Math.max(best, Number(item?.metrics?.rank_ic ?? Number.NEGATIVE_INFINITY)), Number.NEGATIVE_INFINITY),
-);
-
-const bestSharpe = computed(() =>
-  visibleBacktests.value.reduce((best, item) => Math.max(best, Number(item?.metrics?.sharpe ?? Number.NEGATIVE_INFINITY)), Number.NEGATIVE_INFINITY),
-);
-
-const avgRankIc = computed(() => {
-  const values = visibleBacktests.value.map((item) => Number(item?.metrics?.rank_ic)).filter((value) => !Number.isNaN(value));
-  if (!values.length) return Number.NaN;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+const fmt = (value) => (value === undefined || value === null || Number.isNaN(Number(value)) ? '-' : Number(value).toFixed(4));
+const cards = computed(() => props.payload?.summary_cards || []);
+const rows = computed(() => {
+  const tableRows = props.payload?.tables?.backtest_leaderboard?.rows;
+  if (Array.isArray(tableRows) && tableRows.length) return tableRows;
+  return props.backtests.map((item) => ({
+    backtest_id: item.backtest_id,
+    strategy_id: item.strategy_id,
+    rank_ic: item.metrics?.rank_ic,
+    sharpe: item.metrics?.sharpe,
+    turnover: item.metrics?.turnover,
+    annualized_return_net: item.metrics?.annualized_return_net,
+  }));
 });
-
-const medianTurnover = computed(() => {
-  const values = visibleBacktests.value.map((item) => Number(item?.metrics?.turnover)).filter((value) => !Number.isNaN(value)).sort((a, b) => a - b);
-  if (!values.length) return Number.NaN;
-  const mid = Math.floor(values.length / 2);
-  return values.length % 2 === 0 ? (values[mid - 1] + values[mid]) / 2 : values[mid];
-});
-
-const latestArtifactLabel = computed(() => {
-  const item = visibleBacktests.value[0];
-  return item?.artifact_path || item?.metadata?.artifact_path || item?.backtest_id || '-';
-});
+const windowRows = computed(() => props.payload?.tables?.window_metrics?.rows || []);
+const regimeRows = computed(() => props.payload?.tables?.regime_summary?.rows || []);
+const chartRows = computed(() => props.payload?.charts || []);
+const tone = (value) => ((Number(value) || 0) > 0.03 ? 'success' : (Number(value) || 0) < 0 ? 'danger' : 'warn');
+const toneLabel = (value) => ((Number(value) || 0) > 0.03 ? 'strong' : (Number(value) || 0) < 0 ? 'weak' : 'mixed');
 </script>
 
 <style scoped>
-.crypto-analysis-card {
+.crypto-analysis-card,
+.content-grid,
+.list,
+.bench-grid {
   display: grid;
   gap: 0.9rem;
 }
 
-.card-head {
+.card-head,
+.row-head {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
@@ -161,44 +121,20 @@ const latestArtifactLabel = computed(() => {
 
 .eyebrow {
   margin: 0 0 0.15rem;
-  color: #8a5b08;
-  font-size: 0.78rem;
+  color: var(--clinical-text-muted);
+  font-size: 0.68rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
 
-h3 {
+h3,
+h4 {
   margin: 0;
-  color: #241f17;
-  font-size: 1.05rem;
-}
-
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.pill,
-.status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  padding: 0.28rem 0.62rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.pill {
-  background: rgba(31, 47, 46, 0.08);
-  color: #4f493d;
-}
-
-.content-grid {
-  display: grid;
-  gap: 0.9rem;
+  color: var(--clinical-primary);
+  font-family: "Public Sans", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .metrics-grid {
@@ -207,116 +143,84 @@ h3 {
   gap: 0.65rem;
 }
 
-.metric {
-  border: 1px solid rgba(42, 30, 11, 0.12);
-  border-radius: 0.95rem;
-  padding: 0.72rem 0.82rem;
-  background: rgba(255, 247, 235, 0.88);
+.metric,
+.row-card,
+.empty-state,
+.bench-panel {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.25rem;
+  padding: 0.85rem;
+  background: var(--clinical-surface-lowest);
+  border-radius: var(--clinical-radius-sm);
 }
 
 .metric span,
+.metric small,
 .row-head p,
-.row-metrics,
-.path,
-.empty-state p {
+.row-metrics span,
+.empty-state p,
+.bench-row small,
+.mini-empty {
+  color: var(--clinical-text-muted);
   margin: 0;
-  color: #6b6254;
   font-size: 0.88rem;
-}
-
-.list {
-  display: grid;
-  gap: 0.7rem;
-}
-
-.row-card {
-  border: 1px solid rgba(42, 30, 11, 0.12);
-  border-radius: 1rem;
-  padding: 0.9rem;
-  background: linear-gradient(180deg, rgba(255, 250, 242, 0.98), rgba(255, 255, 255, 0.98));
-  display: grid;
-  gap: 0.6rem;
-}
-
-.row-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.row-head strong {
-  color: #231b11;
 }
 
 .row-metrics {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.4rem 0.8rem;
+  flex-wrap: wrap;
 }
 
-.row-metrics span {
-  padding: 0.18rem 0.55rem;
-  background: rgba(255, 183, 3, 0.1);
-  border-radius: 999px;
-}
-
-.bar {
-  height: 0.7rem;
-  background: rgba(31, 47, 46, 0.08);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #0d7c66, #ffb703);
+.status {
+  padding: 0.24rem 0.55rem;
+  border-radius: var(--clinical-radius-sm);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .status.success {
   background: rgba(46, 164, 79, 0.15);
-  color: #1f6d38;
+  color: var(--clinical-success);
 }
 
 .status.warn {
   background: rgba(255, 183, 3, 0.18);
-  color: #77500a;
+  color: var(--clinical-warning);
 }
 
 .status.danger {
   background: rgba(214, 69, 59, 0.12);
-  color: #8b2c24;
+  color: var(--clinical-danger);
 }
 
-.status.neutral {
-  background: rgba(31, 47, 46, 0.08);
-  color: #4f493d;
+.bench-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.empty-state {
-  border: 1px dashed rgba(42, 30, 11, 0.2);
-  border-radius: 1rem;
-  padding: 1rem;
-  color: #665d4f;
+.bench-panel {
+  gap: 0.55rem;
 }
 
-.empty-state p {
-  margin-top: 0.35rem;
+.bench-row {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--clinical-surface-container);
+  border-radius: var(--clinical-radius-sm);
 }
 
-@media (max-width: 900px) {
-  .metrics-grid {
+@media (max-width: 1180px) {
+  .metrics-grid,
+  .bench-grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 
-@media (max-width: 640px) {
-  .metrics-grid {
+@media (max-width: 900px) {
+  .metrics-grid,
+  .bench-grid {
     grid-template-columns: 1fr;
   }
 }

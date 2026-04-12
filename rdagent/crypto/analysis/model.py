@@ -4,6 +4,8 @@ from typing import Any
 
 import pandas as pd
 
+from rdagent.crypto.analysis.core import model_diagnostics as core_model_diagnostics
+
 
 def _safe(value: Any) -> float | None:
     try:
@@ -23,43 +25,60 @@ def model_diagnostics(
     feature_importance: dict[str, float] | None = None,
     buckets: int = 10,
 ) -> dict[str, Any]:
-    frame = predictions.copy().dropna(subset=[prediction_col])
-    if target_col in frame.columns:
-        frame["residual"] = frame[target_col] - frame[prediction_col]
+    regime = predictions[regime_col] if regime_col and regime_col in predictions.columns else None
+    report = core_model_diagnostics(
+        predictions,
+        prediction_column=prediction_col,
+        target_column=target_col,
+        feature_importance=feature_importance,
+        regime=regime,
+        calibration_buckets=min(max(buckets, 2), 10),
+    )
+    summary = report.get("summary", {})
+    summary_cards = [
+        {"key": "count", "label": "Rows", "value": summary.get("count"), "tone": "neutral"},
+        {"key": "pearson", "label": "Pearson", "value": summary.get("pearson"), "tone": "success" if (summary.get("pearson") or 0) > 0 else "warn"},
+        {"key": "spearman", "label": "Spearman", "value": summary.get("spearman"), "tone": "success" if (summary.get("spearman") or 0) > 0 else "warn"},
+        {"key": "mae", "label": "MAE", "value": report.get("residual_analysis", {}).get("summary", {}).get("mae"), "tone": "neutral"},
+    ]
+    insights = []
+    warnings = []
+    next_actions = []
+    if (summary.get("pearson") or 0) > 0.2:
+        insights.append("Prediction and target move in the same direction with non-trivial linear association.")
     else:
-        frame["residual"] = pd.NA
-    calibration = []
-    if target_col in frame.columns and len(frame) > 0:
-        labels = pd.qcut(frame[prediction_col].rank(method="first"), min(buckets, len(frame)), labels=False, duplicates="drop")
-        frame["_bucket"] = labels
-        calibration = (
-            frame.groupby("_bucket")
-            .agg(prediction_mean=(prediction_col, "mean"), target_mean=(target_col, "mean"), count=(prediction_col, "size"))
-            .reset_index()
-            .to_dict("records")
-        )
-    regime = []
-    if regime_col and regime_col in frame.columns and target_col in frame.columns:
-        regime = (
-            frame.groupby(regime_col)
-            .agg(prediction_mean=(prediction_col, "mean"), target_mean=(target_col, "mean"), residual_std=("residual", "std"))
-            .reset_index()
-            .to_dict("records")
-        )
-    importance = sorted((feature_importance or {}).items(), key=lambda item: abs(float(item[1])), reverse=True)
+        warnings.append("Prediction-target alignment is weak; calibration and feature stability need attention.")
+    if report.get("feature_importance", {}).get("summary", {}).get("feature_count", 0) <= 1:
+        warnings.append("Feature attribution is sparse; interpret model diagnostics with care.")
+    next_actions.append("Compare validation stability, calibration buckets, and residual structure before promotion.")
+    charts = [
+        {"key": "prediction_histogram", "title": "Prediction Distribution", "kind": "histogram", "rows": report.get("prediction_distribution", {}).get("histogram", {}).get("counts", [])},
+        {"key": "residual_series", "title": "Residual Series", "kind": "series", "rows": report.get("residual_analysis", {}).get("series", [])},
+        {"key": "calibration_buckets", "title": "Calibration Buckets", "kind": "bar", "rows": report.get("calibration_buckets", [])},
+    ]
+    tables = {
+        "calibration": {
+            "title": "Calibration Table",
+            "columns": ["bucket", "count", "prediction_mean", "target_mean", "residual_mean", "mae", "directional_hit_rate"],
+            "rows": report.get("calibration_buckets", []),
+        },
+        "feature_importance": {
+            "title": "Feature Importance",
+            "columns": ["feature", "importance", "normalized_importance"],
+            "rows": report.get("feature_importance", {}).get("rows", []),
+        },
+    }
     return {
-        "prediction_distribution": {
-            "mean": _safe(frame[prediction_col].mean()),
-            "std": _safe(frame[prediction_col].std()),
-            "min": _safe(frame[prediction_col].min()),
-            "max": _safe(frame[prediction_col].max()),
-        },
-        "residual_analysis": {
-            "mean": _safe(frame["residual"].mean()),
-            "std": _safe(frame["residual"].std()),
-            "mae": _safe(frame["residual"].abs().mean()),
-        },
-        "calibration": [{k: _safe(v) if k != "count" else int(v) for k, v in row.items()} for row in calibration],
-        "feature_importance": [{"feature": key, "importance": _safe(value)} for key, value in importance],
-        "regime_sliced_performance": [{k: _safe(v) if k != regime_col else v for k, v in row.items()} for row in regime],
+        **report,
+        "prediction_distribution": report.get("prediction_distribution", {}).get("summary", {}),
+        "residual_analysis": report.get("residual_analysis", {}).get("summary", {}),
+        "calibration": report.get("calibration_buckets", []),
+        "feature_importance": report.get("feature_importance", {}).get("rows", []),
+        "regime_sliced_performance": report.get("regime_sliced_performance", []),
+        "summary_cards": summary_cards,
+        "charts": charts,
+        "tables": tables,
+        "insights": insights,
+        "warnings": warnings,
+        "next_actions": next_actions,
     }

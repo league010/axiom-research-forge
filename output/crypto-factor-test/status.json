@@ -1,0 +1,128 @@
+{
+  "status": "completed",
+  "progress": 100,
+  "message": "Completed Top100 factor test with 5 factors and IC/backtest metrics.",
+  "loop_count": 5,
+  "steps": [
+    {
+      "name": "discover",
+      "status": "ok",
+      "message": "Selected 100 symbols."
+    },
+    {
+      "name": "download",
+      "status": "ok",
+      "message": "Downloaded 61,514 daily bar rows and 57,928 daily funding rows."
+    },
+    {
+      "name": "dataset",
+      "status": "ok",
+      "message": "Panel ready. 2023-2024 isolated for factor IC; 2025 isolated for qlib-style backtest."
+    },
+    {
+      "name": "factor_loop",
+      "status": "running",
+      "message": "Loop 5/5: evaluating oi_volume_pressure"
+    },
+    {
+      "name": "backtest",
+      "status": "ok",
+      "message": "Completed 2025 qlib-style long-short backtests for all five factors."
+    }
+  ],
+  "factors": [
+    {
+      "name": "short_reversal_stability",
+      "formula": "zscore(-ret_5d / vol_10d)",
+      "description": "Short-horizon reversal adjusted by recent volatility.",
+      "loop": 4,
+      "train_ic": -0.0033167967469935485,
+      "train_rank_ic": 0.028462946655095602,
+      "train_ic_days": 726,
+      "test_ic": 0.0037302386433537963,
+      "test_rank_ic": 0.019665885267900054,
+      "test_ic_days": 364,
+      "mean_return": -0.0018390981708970692,
+      "annualized_return": -0.6712708323774302,
+      "sharpe": -0.4449384630247679,
+      "max_drawdown": -1.7104365554262198,
+      "turnover": 0.5873276373502877
+    },
+    {
+      "name": "liquidity_breakout",
+      "formula": "zscore(volume_z20 * breakout_20d)",
+      "description": "Volume-confirmed close-vs-range breakout.",
+      "loop": 3,
+      "train_ic": -0.006585416362902685,
+      "train_rank_ic": 0.01435226614501633,
+      "train_ic_days": 723,
+      "test_ic": 0.019055118564539057,
+      "test_rank_ic": 0.013135319426517243,
+      "test_ic_days": 364,
+      "mean_return": -0.0012438570741445379,
+      "annualized_return": -0.4540078320627563,
+      "sharpe": -0.26769065603155345,
+      "max_drawdown": -1.9312162593734228,
+      "turnover": 0.695223889771242
+    },
+    {
+      "name": "oi_volume_pressure",
+      "formula": "zscore(volume_z20 + funding_z30)",
+      "description": "Crowding proxy from liquidity pressure and funding pressure.",
+      "loop": 5,
+      "train_ic": 0.004288642629080035,
+      "train_rank_ic": -0.018743809253641778,
+      "train_ic_days": 722,
+      "test_ic": -0.022730736443786294,
+      "test_rank_ic": -0.020994327563640978,
+      "test_ic_days": 364,
+      "mean_return": -0.005448470365619418,
+      "annualized_return": -1.9886916834510875,
+      "sharpe": -2.0319601047331997,
+      "max_drawdown": -2.1546448689552737,
+      "turnover": 0.7630806754082317
+    },
+    {
+      "name": "mom_20d_lowvol",
+      "formula": "zscore(ret_20d / vol_20d)",
+      "description": "Twenty-day momentum scaled by realized volatility.",
+      "loop": 1,
+      "train_ic": 0.009706725781238698,
+      "train_rank_ic": -0.019890014138707012,
+      "train_ic_days": 711,
+      "test_ic": 0.031358993552885815,
+      "test_rank_ic": 0.005075372924599474,
+      "test_ic_days": 364,
+      "mean_return": 0.00560724099135162,
+      "annualized_return": 2.0466429618433413,
+      "sharpe": 2.313267903453194,
+      "max_drawdown": -0.3607510200322477,
+      "turnover": 0.35522001851144847
+    },
+    {
+      "name": "funding_carry_reversal",
+      "formula": "zscore(-funding_7d_mean + 0.5 * ret_5d)",
+      "description": "Cheap funding carry combined with short-term confirmation.",
+      "loop": 2,
+      "train_ic": -0.0007312062712946924,
+      "train_rank_ic": -0.036062251663526314,
+      "train_ic_days": 726,
+      "test_ic": -0.015285896038780939,
+      "test_rank_ic": -0.02607664764691206,
+      "test_ic_days": 364,
+      "mean_return": -0.00019598636422208255,
+      "annualized_return": -0.07153502294106014,
+      "sharpe": -0.04860931604486716,
+      "max_drawdown": -1.7549081228946313,
+      "turnover": 0.5187878474773093
+    }
+  ],
+  "warnings": [
+    "Open-interest historical endpoint rejected 2023/2024 startTime/endTime; this run uses complete OHLCV + funding and marks OI historical coverage as unavailable."
+  ],
+  "updated_at": "2026-04-12T12:17:14.163160+00:00",
+  "symbol_count": 100,
+  "rows": 61514,
+  "train_days": 731,
+  "backtest_days": 365
+}

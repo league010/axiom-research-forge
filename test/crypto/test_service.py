@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pandas as pd
+
 
 def test_service_register_backtest_and_paper_approval(crypto_test_dirs):
     from rdagent.crypto.service.platform import CryptoPlatformService
@@ -438,6 +440,126 @@ def test_execution_risk_and_task_governance_endpoints(crypto_test_dirs):
     )
     canceled = client.post(f"/api/crypto/orders/{order['order_id']}/cancel").json()
     assert canceled["status"] == "cancel_requested"
+
+
+def test_analysis_workbench_payloads_and_comparison_resolution(crypto_test_dirs):
+    from fastapi.testclient import TestClient
+
+    import rdagent.crypto.service.api as crypto_api
+    from rdagent.crypto.service.platform import CryptoPlatformService
+
+    service = CryptoPlatformService()
+    service.store.ensure_sample_market_data(periods=24 * 20 * 4, symbols=4)
+    strategy = service.register_strategy(
+        {
+            "name": "Analysis Strategy",
+            "version": "v1",
+            "signal_spec": {
+                "family": "cross_sectional",
+                "frequency": "15m",
+                "required_inputs": ["bars", "funding", "open_interest"],
+                "output_type": "score",
+                "portfolio_mode": "market_neutral",
+            },
+        }
+    )
+    backtest = service.run_backtest({"strategy_id": strategy["strategy_id"]})
+    paper_run = service.create_run({"strategy_id": strategy["strategy_id"]}, mode="paper")
+    service.approve(paper_run["approval"]["approval_id"])
+    dataset = service.create_dataset(
+        {
+            "name": "Analysis Workbench Dataset",
+            "market_types": ["usdt_m_perp"],
+            "symbols": ["BTCUSDT", "ETHUSDT"],
+            "data_types": ["bars", "funding", "open_interest"],
+            "start": "2026-03-01T00:00:00Z",
+            "end": "2026-04-01T00:00:00Z",
+        }
+    )
+    dataset_start = pd.Timestamp(dataset["actual_range"]["start"])
+    train_start = dataset_start.isoformat()
+    train_end = (dataset_start + pd.Timedelta(days=8)).isoformat()
+    valid_start = (dataset_start + pd.Timedelta(days=10)).isoformat()
+    valid_end = (dataset_start + pd.Timedelta(days=16)).isoformat()
+    test_start = (dataset_start + pd.Timedelta(days=18)).isoformat()
+    test_end = (dataset_start + pd.Timedelta(days=24)).isoformat()
+    research_run = service.create_research_run(
+        {
+            "dataset_id": dataset["dataset_id"],
+            "train_range": {"start": train_start, "end": train_end},
+            "valid_range": {"start": valid_start, "end": valid_end},
+            "test_range": {"start": test_start, "end": test_end},
+            "embargo_days": 1,
+            "market_types": ["usdt_m_perp"],
+            "symbols": ["BTCUSDT", "ETHUSDT"],
+            "data_types": ["bars", "funding"],
+            "loop_n": 2,
+        }
+    )
+    model_run = service.create_model_run(
+        {
+            "dataset_id": dataset["dataset_id"],
+            "train_range": {"start": train_start, "end": train_end},
+            "valid_range": {"start": valid_start, "end": valid_end},
+            "test_range": {"start": test_start, "end": test_end},
+            "embargo_days": 1,
+            "market_types": ["usdt_m_perp"],
+            "symbols": ["BTCUSDT", "ETHUSDT"],
+            "data_types": ["bars", "funding", "open_interest"],
+            "loop_n": 2,
+        }
+    )
+
+    crypto_api.SERVICE = service
+    client = TestClient(crypto_api.create_fastapi_app())
+
+    factor_payload = client.get(f"/api/crypto/analysis/factor/{research_run['research_run_id']}").json()
+    assert factor_payload["summary_cards"]
+    assert factor_payload["assistant_summary"]["confidence"] in {"weak", "mixed", "strong"}
+    assert factor_payload["default_table_key"] in {"window_metrics", "backtest_leaderboard"}
+    assert "linked_contexts" in factor_payload
+
+    model_payload = client.get(f"/api/crypto/analysis/model/{model_run['model_run_id']}").json()
+    assert model_payload["summary_cards"]
+    assert model_payload["tables"]["model_peer_table"]["rows"]
+    assert model_payload["assistant_summary"]["confidence"] in {"weak", "mixed", "strong"}
+    assert model_payload["default_table_key"] in {"calibration_proxy", "model_peer_table"}
+
+    strategy_payload = client.get(f"/api/crypto/analysis/strategy/{strategy['strategy_id']}").json()
+    assert strategy_payload["summary_cards"]
+    assert strategy_payload["tables"]["contributors"]["title"] == "Top Contributors"
+    assert strategy_payload["assistant_summary"]["next_step"]
+    assert strategy_payload["default_table_key"] in {"drawdown_episodes", "contributors"}
+
+    statistical_payload = client.get(f"/api/crypto/analysis/statistical/backtest/{backtest['backtest_id']}").json()
+    assert statistical_payload["summary_cards"]
+    assert statistical_payload["tables"]["diagnostics"]["rows"]
+    assert statistical_payload["assistant_summary"]["confidence"] in {"weak", "mixed", "strong"}
+    assert statistical_payload["default_table_key"] == "diagnostics"
+
+    execution_payload = client.get(f"/api/crypto/analysis/execution/{paper_run['plan']['plan_id']}").json()
+    assert execution_payload["summary_cards"]
+    assert execution_payload["tables"]["timeline"]["rows"]
+    assert execution_payload["tables"]["lifecycle_buckets"]["rows"]
+    assert execution_payload["assistant_summary"]["risk"]
+
+    comparison = client.post(
+        "/api/crypto/comparisons",
+        json={
+            "comparison_type": "mixed",
+            "members": [
+                {"id": backtest["backtest_id"], "type": "backtest"},
+                {"id": strategy["strategy_id"], "type": "strategy"},
+            ],
+        },
+    ).json()
+    assert comparison["resolved_members"]
+    assert "aligned_metrics" in comparison
+    assert "winner_by_metric" in comparison
+    assert "differences" in comparison
+
+    listed = client.get("/api/crypto/comparisons").json()
+    assert listed and listed[0]["comparison_id"] == comparison["comparison_id"]
 
 
 def test_spot_testnet_plan_approve_query_and_cancel(crypto_test_dirs, monkeypatch):

@@ -135,6 +135,14 @@ test('crypto platform key workspaces render with mocked backend', async ({ page 
     if (path.startsWith('/api/crypto/analysis/statistical/')) {
       return json({
         status: 'ok',
+        summary_cards: [
+          { key: 'sample_count', label: 'Sample Count', value: 32, why: 'Number of usable observations.' },
+          { key: 'mean', label: 'Mean', value: 0.01, why: 'Average value of the selected sample.' },
+        ],
+        diagnostic_cards: [
+          { key: 'ljung_box', label: 'Ljung-Box', statistic: 4.1, p_value: 0.12, status: 'no strong autocorrelation' },
+          { key: 'jarque_bera', label: 'Jarque-Bera', statistic: 2.4, p_value: 0.08, status: 'tail looks acceptable' },
+        ],
         qq_plot: { points: [{ theoretical: -1, sample: -0.8 }, { theoretical: 0, sample: 0.02 }, { theoretical: 1, sample: 0.9 }] },
         acf: { lags: [0, 1, 2], values: [1, 0.2, -0.1] },
         pacf: { lags: [0, 1, 2], values: [1, 0.15, -0.05] },
@@ -144,10 +152,121 @@ test('crypto platform key workspaces render with mocked backend', async ({ page 
         adf: { statistic: -3.2, p_value: 0.02, stationary: true },
         kpss: { statistic: 0.21, p_value: 0.09, stationary: true },
         arch_effect: { statistic: 1.8, p_value: 0.24, effect_detected: false },
+        tables: {
+          diagnostics: {
+            title: 'Diagnostic Summary',
+            columns: ['label', 'statistic', 'p_value', 'status'],
+            rows: [{ label: 'Ljung-Box', statistic: 4.1, p_value: 0.12, status: 'no strong autocorrelation' }],
+            why: 'Dependence and tail tests should be read together.',
+          },
+        },
+        assistant_summary: {
+          conclusion: 'Distribution diagnostics are usable.',
+          conclusion_detail: 'The sample is large enough for a first-pass view.',
+          risk: 'Tail shape should still be monitored.',
+          risk_detail: 'Do not trust average performance without dependence checks.',
+          suspicion: 'No dominant suspicious pattern is visible.',
+          suspicion_detail: 'Current diagnostics do not show a single fatal flaw.',
+          next_step: 'Review diagnostics together before promotion.',
+          next_step_detail: 'Use significance and dependence tests jointly.',
+          confidence: 'mixed',
+        },
+        default_table_key: 'diagnostics',
+      });
+    }
+    if (path === '/api/crypto/analysis/model/mr-1') {
+      return json({
+        status: 'ok',
+        summary_cards: [
+          { key: 'validation_metric', label: 'Validation', value: 0.42, why: 'Validation quality is the first screen.' },
+          { key: 'test_metric', label: 'Test', value: 0.33, why: 'Out-of-sample quality matters more than leaderboard rank.' },
+          { key: 'validation_gap', label: 'Val/Test Gap', value: 0.09, why: 'A wide gap often signals fragility.' },
+          { key: 'calibration_error', label: 'Calibration Error', value: 0.07, why: 'Calibration matters when forecasts drive sizing.' },
+        ],
+        charts: [
+          { key: 'prediction_scatter', title: 'Prediction vs Realized', why: 'Check whether ranking survives out of sample.', rows: [{ label: 'Mock Model', prediction: 0.42, realized: 0.33 }] },
+        ],
+        tables: {
+          model_peer_table: {
+            title: 'Peer Model Table',
+            columns: ['model_run_id', 'name', 'status', 'validation_metric', 'test_metric', 'calibration_error', 'top_feature'],
+            rows: [{ model_run_id: 'mr-1', name: 'Mock Model', status: 'completed', validation_metric: 0.42, test_metric: 0.33, calibration_error: 0.07, top_feature: 'mom' }],
+            why: 'Peer runs provide the simplest guardrail against overfitting to one run.',
+          },
+          calibration_proxy: {
+            title: 'Calibration / Decile Table',
+            columns: ['bucket', 'prediction_mean', 'target_mean', 'mae'],
+            rows: [{ bucket: 'peer_1', prediction_mean: 0.42, target_mean: 0.33, mae: 0.09 }],
+            why: 'Calibration should be monotone if scores carry information.',
+          },
+          feature_importance: {
+            title: 'Feature Importance',
+            columns: ['feature', 'importance'],
+            rows: [{ feature: 'mom', importance: 0.7 }],
+            why: 'Feature concentration can indicate fragility.',
+          },
+        },
+        assistant_summary: {
+          conclusion: 'Model quality is directionally promising.',
+          conclusion_detail: 'Validation remains above test quality with manageable calibration error.',
+          risk: 'Generalization gap is present.',
+          risk_detail: 'Validation still exceeds test and should be watched closely.',
+          suspicion: 'Feature concentration may create fragility.',
+          suspicion_detail: 'Momentum dominates the current feature stack.',
+          next_step: 'Review peer ranking and calibration together.',
+          next_step_detail: 'Do not promote on validation alone.',
+          confidence: 'mixed',
+        },
+        default_table_key: 'calibration_proxy',
+      });
+    }
+    if (path === '/api/crypto/analysis/execution/pl-1') {
+      return json({
+        status: 'ok',
+        summary_cards: [
+          { key: 'orders', label: 'Orders', value: 3, why: 'Total lifecycle observations.' },
+          { key: 'fill_ratio', label: 'Fill Ratio', value: 1, why: 'Fully filled orders are preferable.' },
+          { key: 'cancel_ratio', label: 'Cancel Ratio', value: 0, why: 'High cancel ratios indicate poor placement quality.' },
+          { key: 'delay_p95', label: 'P95 Delay', value: 1.2, why: 'Tail latency often hurts more than mean latency.' },
+        ],
+        tables: {
+          timeline: {
+            title: 'Order Timeline',
+            columns: ['event_time', 'event_type', 'order_id', 'symbol', 'status', 'quantity'],
+            rows: [{ event_time: '2026-01-01T00:00:00Z', event_type: 'order_created', order_id: 'o-1', symbol: 'BTCUSDT', status: 'FILLED', quantity: 0.001 }],
+            why: 'Inspect the exact lifecycle sequence when fills, cancels, and delays diverge.',
+          },
+          lifecycle_buckets: {
+            title: 'Lifecycle Buckets',
+            columns: ['status', 'count', 'quantity'],
+            rows: [{ status: 'FILLED', count: 1, quantity: 0.001 }],
+            why: 'Status buckets show whether the strategy mainly fills, cancels, or stalls.',
+          },
+        },
+        assistant_summary: {
+          conclusion: 'Execution quality is stable.',
+          conclusion_detail: 'Fill ratio is strong and no cancellations are visible.',
+          risk: 'Cancellation pressure is not the dominant risk.',
+          risk_detail: 'Tail latency should still be monitored.',
+          suspicion: 'Lifecycle outliers should still be reviewed.',
+          suspicion_detail: 'Even good fills can hide venue-specific friction.',
+          next_step: 'Review timeline and lifecycle buckets together.',
+          next_step_detail: 'Use slippage and delay as secondary checks.',
+          confidence: 'strong',
+        },
+        default_table_key: 'timeline',
       });
     }
     if (path === '/api/crypto/comparisons') {
-      return json([{ comparison_id: 'cmp-1', comparison_type: 'runs', members: [] }]);
+      return json([{
+        comparison_id: 'cmp-1',
+        comparison_type: 'backtest',
+        members: [{ id: 'bt-1', type: 'backtest' }, { id: 'bt-2', type: 'backtest' }],
+        metrics: { aligned_metric_count: 2, member_count: 2 },
+        aligned_metrics: ['rank_ic', 'sharpe'],
+        differences: [{ metric: 'rank_ic', spread: 0.04 }],
+        winner_by_metric: { rank_ic: { member_id: 'bt-1', value: 0.08 } },
+      }]);
     }
     if (path.match(/^\/api\/crypto\/(research-runs|model-runs|paper-jobs)\/[^/]+\/events$/)) {
       return json([{ event_id: 'ev-1', event_type: 'run.completed' }]);
@@ -231,12 +350,12 @@ test('crypto platform key workspaces render with mocked backend', async ({ page 
   await navClick('Factor Lab');
   await expect(page.getByText('Factor Symbolic Editor', { exact: true })).toBeVisible();
   await expect(page.getByText('Candidate Factor Board', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Orthogonalization Matrix Lab/i)).toBeVisible();
+  await expect(page.getByText(/Correlation Matrix \/ Scree \/ Orthogonal Basis/i)).toBeVisible();
 
   await navClick('Model Lab');
   await expect(page.getByText('Diagnostic Bench Control', { exact: true })).toBeVisible();
   await expect(page.getByText('QQ / ACF / PACF / Stationarity Bench', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Ljung-Box/i)).toBeVisible();
+  await expect(page.getByText('Distribution / Dependence / Tail / Robust Mean', { exact: true })).toBeVisible();
 
   await navClick('Paper Studio');
   await expect(page.getByText('Scientific Intake, Extraction Intent, and Proposal Pipeline', { exact: true })).toBeVisible();
@@ -253,8 +372,19 @@ test('crypto platform key workspaces render with mocked backend', async ({ page 
   await expect(page.getByText('Task Queue and Recovery Controls', { exact: true })).toBeVisible();
 
   await navClick('Analysis Lab');
-  await expect(page.getByText(/QQ Plot/i)).toBeVisible();
-  await expect(page.getByText('PACF', { exact: true })).toBeVisible();
+  await expect(page.getByText('Analysis Workbench', { exact: true })).toBeVisible();
+  await expect(page.getByText('Comparison Studio', { exact: true })).toBeVisible();
+  await expect(page.locator('summary').filter({ hasText: 'Decision Notebook' })).toBeVisible();
+  await expect(page.getByText('Analysis Assistant', { exact: true })).toBeVisible();
+  await expect(page.locator('.analysis-workbench')).not.toContainText('NO SELECTION');
+  await expect(page.locator('.assistant-panel')).toContainText(/mixed|strong|weak/i);
+  await page.locator('.selector-grid select').nth(1).selectOption('model_run');
+  await page.locator('.analysis-workbench .tab-row button').filter({ hasText: 'MODEL' }).click();
+  await expect(page.getByText('Model Diagnostics', { exact: true })).toBeVisible();
+  await page.locator('.selector-grid select').nth(1).selectOption('execution_plan');
+  await page.locator('.analysis-workbench .tab-row button').filter({ hasText: 'EXECUTION' }).click();
+  await expect(page.getByText('Trade Quality', { exact: true })).toBeVisible();
+  await expect(page.locator('.comparison-studio select').nth(1)).not.toHaveValue('');
 
   await navClick('Execution');
   await expect(page.getByRole('button', { name: /Approve/i })).toBeVisible();

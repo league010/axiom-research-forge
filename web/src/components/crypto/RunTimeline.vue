@@ -31,10 +31,10 @@
         </div>
 
         <div class="meta-grid">
-          <span v-if="item.dataset_id">Dataset {{ item.dataset_id }}</span>
+          <span v-if="item.dataset_id" :title="item.dataset_id">Dataset <b class="id-pill">{{ item.dataset_id }}</b></span>
           <span v-if="item.current_loop !== undefined || item.loop_n !== undefined">Loop {{ item.current_loop ?? item.loop_n ?? '-' }}</span>
           <span v-if="item.current_step">Step {{ item.current_step }}</span>
-          <span v-if="item.trace_id" class="mono">Trace {{ item.trace_id }}</span>
+          <span v-if="item.trace_id" class="mono" :title="item.trace_id">Trace <b class="id-pill">{{ item.trace_id }}</b></span>
           <span v-if="item.updated_at" class="mono">Updated {{ formatTime(item.updated_at) }}</span>
           <span v-if="item.created_at" class="mono">Created {{ formatTime(item.created_at) }}</span>
         </div>
@@ -136,11 +136,7 @@ const summaryText = (item) => summaryFor(item);
 </script>
 
 <style scoped>
-.crypto-timeline,
-.timeline-list {
-  display: grid;
-  gap: 0.9rem;
-}
+.crypto-timeline,.timeline-list { display: grid; gap: 0.55rem; }
 
 .timeline-head,
 .timeline-item-head,
@@ -198,8 +194,8 @@ h3 {
 .timeline-item,
 .empty-state {
   display: grid;
-  gap: 0.65rem;
-  padding: 0.9rem;
+  gap: 0.42rem;
+  padding: 0.62rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -213,7 +209,8 @@ h3 {
 .empty-state p {
   margin: 0;
   color: var(--clinical-text-muted);
-  line-height: 1.6;
+  line-height: 1.35;
+  font-size: 0.8rem;
 }
 
 .meta-grid {

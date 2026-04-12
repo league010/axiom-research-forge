@@ -25,29 +25,37 @@
 
         <textarea v-model="form.code" rows="6" placeholder="Optional strategy code implementing generate_signal(context)" />
 
-        <div class="action-grid">
+        <div class="action-grid primary-actions">
           <button :disabled="loading.strategy" @click="$emit('register-strategy')">{{ loading.strategy ? 'Registering...' : 'Register Strategy' }}</button>
           <button :disabled="!selectedStrategyId || loading.backtest" @click="$emit('run-backtest')">{{ loading.backtest ? 'Running...' : 'Run Backtest' }}</button>
           <button :disabled="!selectedStrategyId || loading.paper" @click="$emit('run-paper')">{{ loading.paper ? 'Running...' : 'Paper Execution' }}</button>
           <button :disabled="!selectedStrategyId || loading.spotDemo" @click="$emit('run-spot-demo')">{{ loading.spotDemo ? 'Creating...' : 'Spot Demo Plan' }}</button>
+        </div>
+
+        <details class="terminal-details" open>
+          <summary>Test Channels</summary>
+          <div class="action-grid compact-actions">
           <button :disabled="loading.spotTestnet" @click="$emit('run-spot-testnet')">{{ loading.spotTestnet ? 'Creating...' : 'Spot Testnet Plan' }}</button>
           <button :disabled="loading.testnet" @click="$emit('run-testnet')">{{ loading.testnet ? 'Creating...' : 'Futures Demo Plan' }}</button>
-          <button :disabled="!selectedStrategyId || loading.live" @click="$emit('run-live')">{{ loading.live ? 'Creating...' : 'Live Batch' }}</button>
-        </div>
+          </div>
+          <div class="spot-testnet-form">
+            <label>Spot symbol<input v-model="spotTestnetForm.symbol" class="mono" placeholder="BTCUSDT" /></label>
+            <label>Side<select v-model="spotTestnetForm.side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+            <label>Notional<input v-model.number="spotTestnetForm.notional_usdt" type="number" min="5" step="0.1" class="mono" /></label>
+            <label>Multiplier<input v-model.number="spotTestnetForm.price_multiplier" type="number" min="0.01" step="0.01" class="mono" /></label>
+            <label>Futures symbol<input v-model="testnetForm.symbol" class="mono" placeholder="BTCUSDT" /></label>
+            <label>Side<select v-model="testnetForm.side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+            <label>Notional<input v-model.number="testnetForm.notional_usdt" type="number" min="100" step="1" class="mono" /></label>
+            <label>Multiplier<input v-model.number="testnetForm.price_multiplier" type="number" min="0.95" max="1.05" step="0.001" class="mono" /></label>
+          </div>
+        </details>
 
-        <div class="spot-testnet-form">
-          <label>Spot symbol<input v-model="spotTestnetForm.symbol" class="mono" placeholder="BTCUSDT" /></label>
-          <label>Side<select v-model="spotTestnetForm.side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
-          <label>Notional (USDT)<input v-model.number="spotTestnetForm.notional_usdt" type="number" min="5" step="0.1" class="mono" /></label>
-          <label>Price multiplier<input v-model.number="spotTestnetForm.price_multiplier" type="number" min="0.01" step="0.01" class="mono" /></label>
-        </div>
-
-        <div class="spot-testnet-form">
-          <label>Futures symbol<input v-model="testnetForm.symbol" class="mono" placeholder="BTCUSDT" /></label>
-          <label>Side<select v-model="testnetForm.side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
-          <label>Notional (USDT)<input v-model.number="testnetForm.notional_usdt" type="number" min="100" step="1" class="mono" /></label>
-          <label>Price multiplier<input v-model.number="testnetForm.price_multiplier" type="number" min="0.95" max="1.05" step="0.001" class="mono" /></label>
-        </div>
+        <details class="terminal-details danger-details">
+          <summary>Live Controls</summary>
+          <div class="action-grid compact-actions">
+            <button :disabled="!selectedStrategyId || loading.live" @click="$emit('run-live')">{{ loading.live ? 'Creating...' : 'Live Batch' }}</button>
+          </div>
+        </details>
       </section>
 
       <section class="execution-grid">
@@ -66,10 +74,10 @@
           <div v-else class="ledger-list">
             <article v-for="plan in executionPlans.slice(0, 8)" :key="plan.plan_id" class="ledger-item">
               <div class="top-line">
-                <strong>{{ plan.strategy_id }}</strong>
+              <strong class="truncate-id" :title="plan.strategy_id">{{ plan.strategy_id }}</strong>
                 <span class="mode-chip">{{ plan.mode }}</span>
               </div>
-              <small class="mono">{{ plan.plan_id }}</small>
+              <small class="mono truncate-id" :title="plan.plan_id">{{ plan.plan_id }}</small>
               <div class="mini-grid">
                 <span>orders {{ plan.orders?.length || 0 }}</span>
                 <span>approved {{ plan.approved }}</span>
@@ -108,7 +116,7 @@
             :class="{ active: selectedStrategyId === strategy.strategy_id }"
             @click="$emit('select-strategy', strategy.strategy_id)"
           >
-            <strong>{{ strategy.name }}</strong>
+            <strong class="two-line-clamp">{{ strategy.name }}</strong>
             <span>{{ strategy.version }}</span>
             <small>{{ strategy.signal_spec?.family || strategy.family || '-' }} / {{ strategy.signal_spec?.portfolio_mode || strategy.portfolio_mode || '-' }}</small>
           </article>
@@ -129,10 +137,10 @@
         <div class="ledger-list">
           <article v-for="approval in approvals" :key="approval.approval_id" class="ledger-item">
             <div class="top-line">
-              <strong>{{ approval.strategy_id }}</strong>
+              <strong class="truncate-id" :title="approval.strategy_id">{{ approval.strategy_id }}</strong>
               <span :class="['mode-chip', tone(approval.status)]">{{ approval.mode || approval.status || '-' }}</span>
             </div>
-            <small class="mono">{{ approval.approval_id }}</small>
+            <small class="mono truncate-id" :title="approval.approval_id">{{ approval.approval_id }}</small>
             <span>Status {{ approval.status || '-' }}</span>
             <div class="approval-actions">
               <button v-if="approval.status === 'pending'" :disabled="loading.approve === approval.approval_id" @click="$emit('approve', approval.approval_id)">
@@ -195,28 +203,15 @@ defineEmits([
 </script>
 
 <style scoped>
-.execution-cockpit {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(22rem, 0.82fr);
-  gap: 1rem;
-  align-items: start;
-}
+.execution-cockpit { display:grid; grid-template-columns:minmax(0,1fr) minmax(20rem,22rem); gap:.55rem; align-items:start; }
 
-.main-column,
-.side-column,
-.control-panel,
-.execution-grid,
-.ledger-list,
-.risk-column {
-  display: grid;
-  gap: 1rem;
-}
+.main-column,.side-column,.control-panel,.execution-grid,.ledger-list,.risk-column{display:grid;gap:.55rem}
 
 .control-panel,
 .sub-panel {
   background: var(--clinical-surface-low);
   border-radius: var(--clinical-radius);
-  padding: 1rem;
+  padding: .68rem;
 }
 
 .panel-header,
@@ -272,23 +267,12 @@ defineEmits([
   color: var(--clinical-danger);
 }
 
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-}
+.action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.42rem}
+.compact-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 
-.spot-testnet-form {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
+.spot-testnet-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.42rem;margin-top:.48rem}
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
+.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.42rem}
 
 .form-grid.three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -296,7 +280,7 @@ defineEmits([
 
 label {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.22rem;
   color: var(--clinical-text-muted);
 }
 
@@ -307,7 +291,7 @@ textarea {
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: var(--clinical-radius-sm);
-  padding: 0.72rem 0.85rem;
+  padding: 0.48rem 0.58rem;
   background: var(--clinical-surface-lowest);
   color: var(--clinical-text);
   font: inherit;
@@ -324,8 +308,8 @@ textarea {
 .ledger-item,
 .empty-state {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.85rem;
+  gap: 0.25rem;
+  padding: 0.56rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -368,7 +352,8 @@ button {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 0.72rem 0.95rem;
+  padding: 0.46rem 0.68rem;
+  min-height: 2rem;
 }
 
 button.ghost {

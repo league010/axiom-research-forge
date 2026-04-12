@@ -3,55 +3,45 @@
     <header class="panel-head">
       <div>
         <p class="eyebrow">Report Builder</p>
-        <h3>Report Candidates and Artifact Ledger</h3>
+        <h3>Context Summary / Diagnostics / Risk / Next</h3>
       </div>
       <div class="summary">
         <span class="chip">{{ reportCount }} reports</span>
         <span class="chip">{{ artifactCount }} artifacts</span>
-        <span class="chip">{{ candidateCount }} candidates</span>
       </div>
     </header>
 
     <div class="builder-grid">
       <div class="builder-panel">
-        <h4>Report candidates</h4>
-        <div v-if="!reportCandidates.length" class="empty-state">
-          <strong>No candidates yet</strong>
-          <span>{{ emptyLabel }}</span>
-        </div>
-        <article v-for="item in reportCandidates" :key="candidateKey(item)" class="report-item">
+        <h4>Draft sections</h4>
+        <article v-for="section in draftSections" :key="section.title" class="report-item">
           <div class="item-head">
-            <strong>{{ item.title }}</strong>
-            <span class="chip muted">{{ item.kind }}</span>
+            <strong>{{ section.title }}</strong>
+            <span class="chip muted">{{ section.kind }}</span>
           </div>
-          <p>{{ item.summary }}</p>
-          <small>{{ item.sourceId }}</small>
+          <p>{{ section.summary }}</p>
         </article>
+        <div v-if="!draftSections.length" class="empty-state">
+          <strong>No report draft</strong>
+          <span>Select an analysis context to generate structured report candidates.</span>
+        </div>
       </div>
 
       <div class="builder-panel">
         <h4>Reports & artifacts</h4>
-        <div v-if="!visibleReports.length && !visibleArtifacts.length" class="empty-state">
-          <strong>Waiting for backend report endpoints</strong>
-          <span>When `/reports` and `/artifacts` are available, they will appear here automatically.</span>
-        </div>
-
         <article v-for="item in visibleReports" :key="reportKey(item)" class="report-item">
           <div class="item-head">
             <strong>{{ item.name || item.title || reportKey(item) }}</strong>
-            <span class="status" :class="tone(item)">report</span>
+            <span class="status success">report</span>
           </div>
           <p>{{ item.description || item.summary || item.result_summary || '-' }}</p>
-          <small>{{ item.owner_id || item.run_id || item.entity_id || '-' }}</small>
         </article>
-
         <article v-for="item in visibleArtifacts" :key="artifactKey(item)" class="report-item muted">
           <div class="item-head">
             <strong>{{ item.artifact_type || item.type || artifactKey(item) }}</strong>
             <span class="status neutral">artifact</span>
           </div>
           <p>{{ item.uri || item.path || item.checksum || '-' }}</p>
-          <small>{{ item.owner_id || item.run_id || item.entity_id || '-' }}</small>
         </article>
       </div>
     </div>
@@ -68,70 +58,67 @@ const props = defineProps({
   researchRuns: { type: Array, default: () => [] },
   modelRuns: { type: Array, default: () => [] },
   paperJobs: { type: Array, default: () => [] },
+  context: { type: Object, default: () => null },
+  payloads: { type: Object, default: () => ({}) },
   limit: { type: Number, default: 6 },
-  emptyLabel: { type: String, default: 'Reports and artifacts will populate from backend endpoints as they arrive.' },
 });
 
 const visibleReports = computed(() => props.reports.slice(0, props.limit));
 const visibleArtifacts = computed(() => props.artifacts.slice(0, props.limit));
-
-const candidateSources = computed(() => {
-  const sources = [];
-  for (const item of props.backtests.slice(0, 2)) {
-    sources.push({
-      kind: 'factor report',
-      title: `Backtest ${item.strategy_id || item.backtest_id}`,
-      summary: `Sharpe ${metric(item?.metrics?.sharpe)} | RankIC ${metric(item?.metrics?.rank_ic)} | Turnover ${metric(item?.metrics?.turnover)}`,
-      sourceId: item.backtest_id || item.strategy_id || '-',
-    });
-  }
-  for (const item of props.researchRuns.slice(0, 1)) {
-    sources.push({
-      kind: 'research run',
-      title: item.name || item.research_run_id || 'Research run',
-      summary: item.result_summary || item.failure_reason || item.current_step || 'ready for report generation',
-      sourceId: item.research_run_id || item.trace_id || '-',
-    });
-  }
-  for (const item of props.modelRuns.slice(0, 1)) {
-    sources.push({
-      kind: 'model report',
-      title: item.name || item.model_run_id || 'Model run',
-      summary: item.result_summary || item.failure_reason || item.current_step || 'ready for report generation',
-      sourceId: item.model_run_id || item.trace_id || '-',
-    });
-  }
-  for (const item of props.paperJobs.slice(0, 1)) {
-    sources.push({
-      kind: 'paper provenance',
-      title: item.title || item.paper_job_id || 'Paper job',
-      summary: item.metadata?.result_summary || item.failure_reason || item.current_step || 'ready for provenance review',
-      sourceId: item.paper_job_id || item.trace_id || '-',
-    });
-  }
-  return sources.slice(0, props.limit);
-});
-
-const reportCandidates = computed(() => candidateSources.value);
 const reportCount = computed(() => props.reports.length);
 const artifactCount = computed(() => props.artifacts.length);
-const candidateCount = computed(() => reportCandidates.value.length);
-const candidateKey = (item) => `${item.kind}-${item.sourceId}`;
+
 const reportKey = (item) => item?.report_id || item?.id || item?.name || item?.title || JSON.stringify(item);
 const artifactKey = (item) => item?.artifact_id || item?.uri || item?.checksum || JSON.stringify(item);
 
-const metric = (value) => {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toFixed(4) : '-';
-};
+const payloadForContext = computed(() => {
+  const contextType = props.context?.type;
+  if (contextType === 'research_run' || contextType === 'backtest') return props.payloads?.factor || {};
+  if (contextType === 'model_run') return props.payloads?.model || {};
+  if (contextType === 'strategy') return props.payloads?.strategy || {};
+  if (contextType === 'execution_plan') return props.payloads?.execution || {};
+  return props.payloads?.statistical || {};
+});
 
-const tone = (item) => {
-  const status = String(item?.status || item?.state || '').toLowerCase();
-  if (['completed', 'succeeded', 'approved'].includes(status)) return 'success';
-  if (['queued', 'pending', 'running', 'validated'].includes(status)) return 'warn';
-  if (['failed', 'rejected', 'canceled', 'expired'].includes(status)) return 'danger';
-  return 'neutral';
-};
+const draftSections = computed(() => {
+  if (!props.context) return [];
+  const payload = payloadForContext.value || {};
+  const assistant = payload.assistant_summary || {};
+  return [
+    {
+      title: 'Summary',
+      kind: 'summary',
+      summary:
+        assistant.conclusion_detail
+        || (payload.summary_cards || []).map((item) => `${item.label}: ${item.value ?? '-'}`).slice(0, 4).join(' | ')
+        || 'No summary cards yet.',
+    },
+    {
+      title: 'Diagnostics',
+      kind: 'diagnostic',
+      summary:
+        assistant.suspicion_detail
+        || (payload.insights || []).slice(0, 3).join(' | ')
+        || 'No diagnostic insight yet.',
+    },
+    {
+      title: 'Risk / Caveat',
+      kind: 'risk',
+      summary:
+        assistant.risk_detail
+        || (payload.warnings || []).slice(0, 3).join(' | ')
+        || 'No explicit caveat yet.',
+    },
+    {
+      title: 'Next Action',
+      kind: 'next',
+      summary:
+        assistant.next_step_detail
+        || (payload.next_actions || []).slice(0, 3).join(' | ')
+        || 'No next step available.',
+    },
+  ];
+});
 </script>
 
 <style scoped>
@@ -192,7 +179,7 @@ h4 {
 }
 
 .chip.muted {
-  background: rgba(15, 76, 92, 0.08);
+  background: color-mix(in srgb, var(--clinical-warning) 10%, var(--clinical-surface-container));
 }
 
 .builder-grid {
@@ -217,22 +204,15 @@ h4 {
   border-radius: var(--clinical-radius-sm);
 }
 
-.report-item.muted {
-  background: var(--clinical-surface-container);
-}
-
 .report-item p,
-.report-item small,
 .empty-state span {
   margin: 0;
   color: var(--clinical-text-muted);
-  font-size: 0.88rem;
 }
 
-.status.success { color: var(--clinical-success); }
-.status.warn { color: var(--clinical-warning); }
-.status.danger { color: var(--clinical-danger); }
-.status.neutral { color: var(--clinical-text-muted); }
+.report-item.muted {
+  background: var(--clinical-surface-container);
+}
 
 @media (max-width: 900px) {
   .builder-grid {

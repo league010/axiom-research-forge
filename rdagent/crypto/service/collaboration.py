@@ -72,10 +72,19 @@ class CollaborationService:
             created_at=payload.get("created_at") or utc_now_iso(),
             metadata=payload.get("metadata") or {},
         ).to_dict()
+        for key in ("resolved_members", "aligned_metrics", "differences", "winner_by_metric", "warnings", "baseline_id"):
+            if key in payload:
+                record[key] = payload[key]
         return self.repo.append_record("comparison_sets", record)
 
     def get_comparison(self, comparison_id: str) -> dict[str, Any]:
         return self.repo.get_record("comparison_sets", "comparison_id", comparison_id)
+
+    def list_comparisons(self, comparison_type: str | None = None) -> list[dict[str, Any]]:
+        rows = self.repo.load_records("comparison_sets")
+        if comparison_type:
+            rows = [row for row in rows if str(row.get("comparison_type")) == str(comparison_type)]
+        return sorted(rows, key=lambda item: item.get("created_at") or "", reverse=True)
 
     def create_shortlist(self, payload: dict[str, Any]) -> dict[str, Any]:
         record = {

@@ -89,10 +89,10 @@ const submitProposal = () => {
 <style scoped>
 .symbolic-editor {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.55rem;
   background: linear-gradient(180deg, rgba(0, 52, 65, 0.98), rgba(15, 76, 92, 0.94));
   border-radius: var(--clinical-radius);
-  padding: 1rem;
+  padding: 0.72rem;
   color: #eff1f3;
 }
 
@@ -136,11 +136,7 @@ h3 {
 .window-dot.warn { background: var(--clinical-warning); }
 .window-dot.success { background: var(--clinical-success); }
 
-.editor-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
-  gap: 0.9rem;
-}
+.editor-grid { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.28fr); gap: 0.55rem; }
 
 .idea-zone,
 .formula-zone,
@@ -162,7 +158,7 @@ select {
   box-sizing: border-box;
   border: 1px solid rgba(182, 235, 254, 0.12);
   border-radius: var(--clinical-radius-sm);
-  padding: 0.78rem 0.85rem;
+  padding: 0.56rem 0.65rem;
   background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
   font: inherit;
@@ -181,19 +177,19 @@ select:focus {
 }
 
 .formula-zone textarea {
-  min-height: 11rem;
+  min-height: 7.6rem;
 }
 
 .meta-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 0.45rem;
 }
 
 .normalized-strip {
   display: grid;
   gap: 0.2rem;
-  padding: 0.85rem;
+  padding: 0.58rem;
   background: rgba(255, 255, 255, 0.08);
   border-radius: var(--clinical-radius-sm);
 }
@@ -211,7 +207,7 @@ button {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 0.62rem 0.95rem;
+  padding: 0.48rem 0.72rem;
 }
 
 button:disabled {

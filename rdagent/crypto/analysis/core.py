@@ -619,8 +619,12 @@ def _panel_to_period_series(frame: pd.DataFrame, value_column: str, aggregation:
     else:
         raise ValueError("Expected a datetime index or datetime/symbol MultiIndex.")
     if aggregation == "mean":
+        if isinstance(grouped, pd.Series):
+            return grouped.sort_index()
         return grouped.mean().sort_index()
     if aggregation == "sum":
+        if isinstance(grouped, pd.Series):
+            return grouped.sort_index()
         return grouped.sum().sort_index()
     raise ValueError(f"Unsupported aggregation: {aggregation}")
 

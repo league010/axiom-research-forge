@@ -38,6 +38,117 @@ def _chi2_sf(value: float, df: int) -> float | None:
         return float(1 - NormalDist().cdf(z))
 
 
+def _stat_card(key: str, label: str, value: Any, *, detail: str = "", tone: str = "neutral", why: str = "") -> dict[str, Any]:
+    return {
+        "key": key,
+        "label": label,
+        "value": _safe_float(value) if isinstance(value, (int, float, np.integer, np.floating)) else value,
+        "detail": detail,
+        "tone": tone,
+        "why": why,
+    }
+
+
+def _safe_series_value(clean: pd.Series, fn, default: float | None = None) -> float | None:
+    if clean.empty:
+        return default
+    try:
+        return _safe_float(fn(clean))
+    except Exception:
+        return default
+
+
+def skew_kurtosis_payload(series: pd.Series | list[float]) -> dict[str, Any]:
+    clean = _clean_series(series)
+    if clean.empty:
+        return {"skewness": None, "kurtosis": None, "status": "insufficient_data"}
+    return {
+        "skewness": _safe_series_value(clean, lambda s: s.skew()),
+        "kurtosis": _safe_series_value(clean, lambda s: s.kurt()),
+        "status": "ok",
+    }
+
+
+def jarque_bera_payload(series: pd.Series | list[float]) -> dict[str, Any]:
+    clean = _clean_series(series)
+    n = len(clean)
+    if n < 3:
+        return {"statistic": None, "p_value": None, "normal_like": False, "count": n, "status": "insufficient_data"}
+    try:
+        from scipy.stats import jarque_bera
+
+        statistic, p_value = jarque_bera(clean.to_numpy())
+        p_value = float(p_value)
+        statistic = float(statistic)
+    except Exception:
+        skewness = float(clean.skew() or 0.0)
+        kurtosis = float(clean.kurt() or 0.0)
+        statistic = n / 6.0 * (skewness**2 + 0.25 * (kurtosis**2))
+        p_value = _chi2_sf(statistic, 2) or 1.0
+    return {
+        "statistic": _safe_float(statistic),
+        "p_value": _safe_float(p_value),
+        "normal_like": bool(p_value >= 0.05),
+        "count": n,
+        "status": "ok",
+    }
+
+
+def downside_tail_payload(series: pd.Series | list[float], alpha: float = 0.05) -> dict[str, Any]:
+    clean = _clean_series(series)
+    if clean.empty:
+        return {
+            "downside_deviation": None,
+            "var": None,
+            "cvar": None,
+            "tail_ratio": None,
+            "status": "insufficient_data",
+        }
+    negatives = clean.where(clean < 0, 0.0)
+    downside_deviation = float(np.sqrt(np.mean(np.square(negatives.to_numpy()))))
+    var = float(clean.quantile(alpha))
+    tail = clean[clean <= var]
+    cvar = float(tail.mean()) if not tail.empty else var
+    upside = abs(float(clean.quantile(1 - alpha)))
+    tail_ratio = None if var == 0 else upside / abs(var)
+    return {
+        "downside_deviation": _safe_float(downside_deviation),
+        "var": _safe_float(var),
+        "cvar": _safe_float(cvar),
+        "tail_ratio": _safe_float(tail_ratio),
+        "status": "ok",
+    }
+
+
+def newey_west_mean_payload(series: pd.Series | list[float], lag: int | None = None) -> dict[str, Any]:
+    clean = _clean_series(series)
+    n = len(clean)
+    if n < 2:
+        return {"mean": None, "std_error": None, "t_stat": None, "p_value": None, "lag": 0, "status": "insufficient_data"}
+    values = clean.to_numpy(dtype=float)
+    mean = float(values.mean())
+    centered = values - mean
+    lag = max(1, min(int(lag or round(n ** (1 / 4))), n - 1))
+    gamma0 = float(np.dot(centered, centered) / n)
+    variance = gamma0
+    for idx in range(1, lag + 1):
+        weight = 1.0 - idx / (lag + 1)
+        gamma = float(np.dot(centered[idx:], centered[:-idx]) / n)
+        variance += 2 * weight * gamma
+    variance = max(variance, 0.0)
+    std_error = sqrt(variance / n) if variance > 0 else 0.0
+    t_stat = mean / std_error if std_error else 0.0
+    p_value = 2 * (1 - NormalDist().cdf(abs(t_stat)))
+    return {
+        "mean": _safe_float(mean),
+        "std_error": _safe_float(std_error),
+        "t_stat": _safe_float(t_stat),
+        "p_value": _safe_float(p_value),
+        "lag": lag,
+        "status": "ok",
+    }
+
+
 def qq_plot_payload(series: pd.Series | list[float], distribution: str = "normal") -> dict[str, Any]:
     clean = _clean_series(series).sort_values().reset_index(drop=True)
     n = len(clean)
@@ -314,22 +425,9 @@ def arch_effect_payload(series: pd.Series | list[float], nlags: int = 10) -> dic
 
 def statistical_diagnostics(series: pd.Series | list[float], *, max_lag: int = 40, confidence: float = 0.95) -> dict[str, Any]:
     clean = _clean_series(series)
-    if clean.empty:
-        return {
-            "status": "insufficient_data",
-            "reason": "No numeric sample series is available.",
-            "qq_plot": qq_plot_payload(clean),
-            "acf": acf_payload(clean),
-            "pacf": pacf_payload(clean),
-            "confidence_interval": confidence_interval_payload(clean, confidence),
-            "ttest": ttest_payload(clean),
-            "ljung_box": ljung_box_payload(clean),
-            "adf": adf_payload(clean),
-            "kpss": kpss_payload(clean),
-            "arch_effect": arch_effect_payload(clean),
-        }
-    return {
-        "status": "ok",
+    base = {
+        "status": "ok" if not clean.empty else "insufficient_data",
+        "reason": None if not clean.empty else "No numeric sample series is available.",
         "count": int(len(clean)),
         "qq_plot": qq_plot_payload(clean),
         "acf": acf_payload(clean, max_lag=max_lag),
@@ -341,4 +439,107 @@ def statistical_diagnostics(series: pd.Series | list[float], *, max_lag: int = 4
         "kpss": kpss_payload(clean),
         "arch_effect": arch_effect_payload(clean, nlags=max_lag),
         "significance": significance_summary(clean),
+        "shape": skew_kurtosis_payload(clean),
+        "jarque_bera": jarque_bera_payload(clean),
+        "downside_tail": downside_tail_payload(clean),
+        "newey_west_mean": newey_west_mean_payload(clean, lag=max_lag),
     }
+    base["summary_cards"] = [
+        _stat_card("count", "Sample Count", base["count"], tone="neutral", why="Number of usable observations."),
+        _stat_card("mean", "Mean", base["confidence_interval"].get("mean"), tone="neutral", why="Average value of the selected sample."),
+        _stat_card("std", "Std", _safe_series_value(clean, lambda s: s.std(ddof=1)), tone="neutral", why="Dispersion of the selected sample."),
+        _stat_card("skewness", "Skewness", base["shape"].get("skewness"), tone="warn" if abs(base["shape"].get("skewness") or 0) > 0.75 else "success", why="Asymmetry of the distribution."),
+        _stat_card("kurtosis", "Kurtosis", base["shape"].get("kurtosis"), tone="warn" if abs(base["shape"].get("kurtosis") or 0) > 1 else "success", why="Tail heaviness relative to normal."),
+    ]
+    base["diagnostic_cards"] = [
+        {
+            "key": "ljung_box",
+            "label": "Ljung-Box",
+            "statistic": base["ljung_box"].get("statistic"),
+            "p_value": base["ljung_box"].get("p_value"),
+            "status": "autocorrelation detected" if base["ljung_box"].get("significant") else "no strong autocorrelation",
+        },
+        {
+            "key": "adf",
+            "label": "ADF",
+            "statistic": base["adf"].get("statistic"),
+            "p_value": base["adf"].get("p_value"),
+            "status": "stationary" if base["adf"].get("stationary") else "unit root not rejected",
+        },
+        {
+            "key": "kpss",
+            "label": "KPSS",
+            "statistic": base["kpss"].get("statistic"),
+            "p_value": base["kpss"].get("p_value"),
+            "status": "stationary" if base["kpss"].get("stationary") else "trend or level drift risk",
+        },
+        {
+            "key": "arch",
+            "label": "ARCH",
+            "statistic": base["arch_effect"].get("statistic"),
+            "p_value": base["arch_effect"].get("p_value"),
+            "status": "heteroskedasticity detected" if base["arch_effect"].get("effect_detected") else "no strong ARCH effect",
+        },
+        {
+            "key": "jarque_bera",
+            "label": "Jarque-Bera",
+            "statistic": base["jarque_bera"].get("statistic"),
+            "p_value": base["jarque_bera"].get("p_value"),
+            "status": "distribution close to normal" if base["jarque_bera"].get("normal_like") else "non-normal tail shape",
+        },
+        {
+            "key": "newey_west",
+            "label": "Newey-West",
+            "statistic": base["newey_west_mean"].get("t_stat"),
+            "p_value": base["newey_west_mean"].get("p_value"),
+            "status": "mean appears robust" if (base["newey_west_mean"].get("p_value") or 1) < 0.05 else "mean significance not robust",
+        },
+    ]
+    base["charts"] = [
+        {"key": "qq_plot", "title": "QQ Plot", "kind": "qq", "rows": base["qq_plot"].get("points", []), "why": "Check whether the sample deviates from a normal reference line."},
+        {"key": "acf", "title": "ACF", "kind": "series", "rows": [{"lag": lag, "value": value} for lag, value in zip(base["acf"].get("lags", []), base["acf"].get("values", []))], "why": "Inspect serial dependence across lags."},
+        {"key": "pacf", "title": "PACF", "kind": "series", "rows": [{"lag": lag, "value": value} for lag, value in zip(base["pacf"].get("lags", []), base["pacf"].get("values", []))], "why": "Inspect direct lag dependence after partialing out lower lags."},
+        {"key": "tail", "title": "Tail Metrics", "kind": "cards", "rows": [{"label": "VaR", "value": base["downside_tail"].get("var")}, {"label": "CVaR", "value": base["downside_tail"].get("cvar")}, {"label": "Downside Dev", "value": base["downside_tail"].get("downside_deviation")}], "why": "Inspect downside concentration and tail severity."},
+    ]
+    base["tables"] = {
+        "diagnostics": {
+            "title": "Diagnostic Summary",
+            "columns": ["label", "statistic", "p_value", "status"],
+            "rows": base["diagnostic_cards"],
+        },
+        "tail_metrics": {
+            "title": "Tail and Robust Mean Metrics",
+            "columns": ["metric", "value"],
+            "rows": [
+                {"metric": "Downside deviation", "value": base["downside_tail"].get("downside_deviation")},
+                {"metric": "VaR 5%", "value": base["downside_tail"].get("var")},
+                {"metric": "CVaR 5%", "value": base["downside_tail"].get("cvar")},
+                {"metric": "Tail ratio", "value": base["downside_tail"].get("tail_ratio")},
+                {"metric": "Newey-West mean", "value": base["newey_west_mean"].get("mean")},
+                {"metric": "Newey-West std error", "value": base["newey_west_mean"].get("std_error")},
+            ],
+        },
+    }
+    insights: list[str] = []
+    warnings: list[str] = []
+    next_actions: list[str] = []
+    if clean.empty:
+        warnings.append("No numeric analysis sample is available for the selected context.")
+        next_actions.append("Select a backtest, model run, or execution plan with real metrics or artifacts.")
+    else:
+        if (base["jarque_bera"].get("normal_like") is False) or abs(base["shape"].get("skewness") or 0) > 1:
+            insights.append("Distribution shape is materially non-normal; tail-aware metrics matter more than Gaussian assumptions.")
+        if base["ljung_box"].get("significant"):
+            warnings.append("Autocorrelation is present; naive t-stats may overstate confidence.")
+            next_actions.append("Use robust standard errors or rebalance at a lower effective frequency.")
+        if base["arch_effect"].get("effect_detected"):
+            warnings.append("Variance appears time-varying; risk should be interpreted under heteroskedasticity.")
+            next_actions.append("Check volatility targeting or regime-conditioned sizing rules.")
+        if (base["newey_west_mean"].get("p_value") or 1.0) < 0.05:
+            insights.append("Mean appears statistically persistent under a Newey-West style robust mean test.")
+        else:
+            next_actions.append("Do not trust average performance without stronger persistence or more observations.")
+    base["insights"] = insights
+    base["warnings"] = warnings
+    base["next_actions"] = next_actions
+    return base

@@ -39,6 +39,12 @@ export default defineConfig({
       usePolling: true, // 实时监听
       interval: 1000 // 监听的间隔时间(ms)
     },
+    proxy: {
+      '/api': {
+        target: process.env.VITE_CRYPTO_API_PROXY_TARGET || 'http://127.0.0.1:18081',
+        changeOrigin: true,
+      },
+    },
   },
   resolve: {
     alias: {

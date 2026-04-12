@@ -7,6 +7,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AnalysisAssistant: typeof import('./src/components/crypto/AnalysisAssistant.vue')['default']
     AnalysisWorkspace: typeof import('./src/components/crypto/AnalysisWorkspace.vue')['default']
     AutoCorrelationChart: typeof import('./src/components/crypto/AutoCorrelationChart.vue')['default']
     ChartBox: typeof import('./src/components/chartBox.vue')['default']

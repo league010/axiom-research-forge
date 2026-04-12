@@ -204,9 +204,9 @@
         </header>
         <div class="stack-list">
           <article v-for="dataset in datasets.slice(0, 6)" :key="dataset.dataset_id" class="stack-item">
-            <strong>{{ dataset.name || dataset.dataset_id }}</strong>
+            <strong class="two-line-clamp">{{ dataset.name || dataset.dataset_id }}</strong>
             <span>{{ dataset.market_types?.join(', ') || '-' }}</span>
-            <small class="mono">{{ formatRange(dataset.actual_range) }}</small>
+            <small class="mono truncate-id">{{ formatRange(dataset.actual_range) }}</small>
             <button class="ghost compact-button" @click="$emit('promote-cleaned', dataset.dataset_id)">Promote Cleaned</button>
           </article>
           <div v-if="!datasets.length" class="empty-state compact">
@@ -226,7 +226,7 @@
         <div class="stack-list">
           <article v-for="artifact in dataArtifacts.slice(0, 8)" :key="artifact.artifact_id" class="stack-item">
             <strong>{{ artifact.artifact_type }}</strong>
-            <small class="mono break">{{ artifact.uri }}</small>
+            <small class="mono truncate-id" :title="artifact.uri">{{ artifact.uri }}</small>
           </article>
           <div v-if="!dataArtifacts.length" class="empty-state compact">
             <strong>No data artifacts</strong>
@@ -288,8 +288,8 @@ defineEmits([
 <style scoped>
 .data-center {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 0.9fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 22rem);
+  gap: 0.55rem;
   align-items: start;
 }
 
@@ -299,13 +299,13 @@ defineEmits([
 .ops-grid,
 .stack-list {
   display: grid;
-  gap: 1rem;
+  gap: 0.55rem;
 }
 
 .summary-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 0.42rem;
 }
 
 .summary-card,
@@ -315,7 +315,7 @@ defineEmits([
 .market-table-block {
   background: var(--clinical-surface-low);
   border-radius: var(--clinical-radius);
-  padding: 1rem;
+  padding: 0.68rem;
 }
 
 .summary-card {
@@ -388,27 +388,22 @@ defineEmits([
   font-weight: 900;
 }
 
-.filters-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
+.filters-grid{display:grid;grid-template-columns:1.2fr .55fr .7fr .7fr;gap:.42rem}
 
 .filters-grid label,
 .chip-group strong {
   color: var(--clinical-text-muted);
 }
 
-.chip-group {
-  justify-content: flex-start;
-}
+.chip-groups{display:grid;grid-template-columns:.9fr 1.5fr;gap:.42rem}
+.chip-group{justify-content:flex-start;display:flex;gap:.35rem;flex-wrap:wrap;align-items:center}
 
 .selector-chip,
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 0.6rem;
+  padding: 0.22rem 0.42rem;
   background: var(--clinical-surface-lowest);
   border: 1px solid var(--clinical-ghost-border);
   border-radius: var(--clinical-radius-sm);
@@ -418,21 +413,16 @@ defineEmits([
   text-transform: uppercase;
 }
 
-.market-table {
-  display: grid;
-  gap: 0.1rem;
-  max-height: 28rem;
-  overflow: auto;
-}
+.market-table{display:grid;gap:.08rem;max-height:25rem;overflow:auto}
 
 .table-row {
   display: grid;
   grid-template-columns: 1.75rem 1.2fr 0.9fr 0.7fr 0.8fr 1.5fr;
-  gap: 0.65rem;
+  gap: 0.45rem;
   align-items: center;
   background: var(--clinical-surface-lowest);
-  padding: 0.72rem 0.75rem;
-  font-size: 0.82rem;
+  padding: 0.46rem 0.55rem;
+  font-size: 0.78rem;
 }
 
 .table-row.head {
@@ -457,25 +447,23 @@ defineEmits([
   gap: 0.65rem;
 }
 
-.ops-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+.ops-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 .ops-card {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.48rem;
 }
 
 .ops-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.42rem;
 }
 
 .metric-cell {
   display: grid;
   gap: 0.15rem;
-  padding: 0.75rem 0.8rem;
+  padding: 0.48rem 0.58rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -505,16 +493,12 @@ defineEmits([
   color: var(--clinical-danger);
 }
 
-.heatmap-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
-  gap: 0.55rem;
-}
+.heatmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2rem,1fr));gap:.35rem;max-height:13rem;overflow:auto}
 
 .heat-cell {
   display: grid;
   gap: 0.2rem;
-  padding: 0.75rem;
+  padding: 0.48rem;
   border-radius: var(--clinical-radius-sm);
   background: var(--clinical-surface-lowest);
 }
@@ -526,8 +510,8 @@ defineEmits([
 
 .stack-item {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.8rem;
+  gap: 0.22rem;
+  padding: 0.5rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -543,7 +527,7 @@ defineEmits([
 .empty-state {
   display: grid;
   gap: 0.25rem;
-  padding: 0.85rem;
+  padding: 0.58rem;
   background: var(--clinical-surface-lowest);
   border-radius: var(--clinical-radius-sm);
 }
@@ -562,7 +546,7 @@ button {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 0.72rem 0.95rem;
+  padding: 0.46rem 0.66rem;
 }
 
 button.ghost {
